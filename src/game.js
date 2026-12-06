@@ -9,12 +9,17 @@ import { NL_TOK, NL_HAN, NL_LOCAL, NL_EARLY, S2T, S2T_PHRASES, S2T_NAME } from '
 import { BIRTH_ANCHORS, FAMOUS_MERIT_BY_NAME, ATTRIBUTE_QUANTILES, LONGEVITY_IDS, REGIONAL_RESERVES } from './data/generation.js';
 import { ANIME_CHARACTERS } from './data/anime.js';
 import { ANIME_FACTS } from './data/anime-facts.js';
+import { CARD_STATS } from './data/card-stats.js';
+import { CARDS } from './data/cards.js';
 import { createLanguageLoader } from './i18n/loader.js';
 import { createSaveStorage } from './game/save-storage.js';
 import { encodeArchive, decodeArchive, ARCHIVE_FORMAT, ARCHIVE_VERSION } from './game/archive-code.js';
 
 (async()=>{
 const ANIME_BY_ID=new Map(ANIME_CHARACTERS.map(card=>[card.id,card]));
+// The original pack is drawn procedurally; load the 小当家 packet once and paint it onto the pack textures.
+const SHUIHU_PACK_IMAGE=new Image();
+await new Promise(resolve=>{SHUIHU_PACK_IMAGE.onload=SHUIHU_PACK_IMAGE.onerror=resolve;SHUIHU_PACK_IMAGE.src='./assets/pack.webp';});
 const olderEngine=typeof Array.prototype.findLast!=='function'||typeof Object.hasOwn!=='function';
 const owns=(object,key)=>Object.prototype.hasOwnProperty.call(object,key);
 const last=items=>items[items.length-1];
@@ -2666,8 +2671,17 @@ function paintBoothSleeve(ctx,look){
 function paintLabel(canvas,back,flatGlobe,packKey=pack3d.packKey){
   const ctx=canvas.getContext('2d'),s=canvas.width/104,look=packLook(packKey),{kind,foil}=look;
   ctx.setTransform(s,0,0,s,0,0);
-  paintBoothSleeve(ctx,look);
   ctx.textBaseline='alphabetic';
+  if(SHUIHU_PACK_IMAGE.complete&&SHUIHU_PACK_IMAGE.naturalWidth){
+    const w=104,h=150,image=SHUIHU_PACK_IMAGE,ratio=Math.min(w/image.naturalWidth,h/image.naturalHeight);
+    const dw=image.naturalWidth*ratio,dh=image.naturalHeight*ratio;
+    ctx.clearRect(0,0,w,h);
+    ctx.fillStyle='#f6e9cd';ctx.fillRect(0,0,w,h);
+    ctx.drawImage(image,(w-dw)/2,(h-dh)/2,dw,dh);
+    if(back){ctx.fillStyle='rgba(20,12,6,.16)';ctx.fillRect(0,0,w,h);}
+    return;
+  }
+  paintBoothSleeve(ctx,look);
   if(back){
     ctx.fillStyle='#f4f7f4';ctx.font='750 8px Archive,sans-serif';ctx.textAlign='center';
     ctx.fillText(tr(kind.name),58,118);ctx.textAlign='left';
@@ -3909,7 +3923,7 @@ function buildAnimePerson(card,ageMonths){
   const facts=ANIME_FACTS[card.id];
   // Only show the fact row when all four core fields exist; partial rows look arbitrary.
   const coreFacts=['身高','体重','生日','血型'];
-  const fullFacts=facts&&coreFacts.every(key=>facts.some(([label])=>label===key))?facts.filter(([label])=>coreFacts.includes(label)):null;
+  const fullFacts=facts?.length?facts:null;
   return {
     id:card.id,anime:true,name:card.name,latin:card.latin,series:card.series,image:card.image,
     female:!!card.female,sex:card.sex||(card.female?'女':'男'),role:card.part||'角色',favourites:card.favourites,
@@ -3939,7 +3953,7 @@ function paintAnimePortrait(canvas,person){
   const context=canvas.getContext('2d');
   const paint=image=>{
     const width=canvas.width,height=canvas.height;
-    const scale=Math.max(width/image.naturalWidth,height/image.naturalHeight);
+    const scale=Math.min(width/image.naturalWidth,height/image.naturalHeight);
     const drawnWidth=image.naturalWidth*scale,drawnHeight=image.naturalHeight*scale;
     context.clearRect(0,0,width,height);
     context.drawImage(image,(width-drawnWidth)/2,(height-drawnHeight)/2,drawnWidth,drawnHeight);
@@ -4038,7 +4052,7 @@ function latinNameLanguage(name){
 const LANGS=[['en','English'],['zh','简体中文'],['zh-Hant','繁體中文'],['ja','日本語'],['ko','한국어'],['es','Español'],['pt','Português'],['fr','Français'],['de','Deutsch'],['it','Italiano'],['ru','Русский'],['ar','العربية'],['hi','हिन्दी'],['id','Bahasa Indonesia'],['tr','Türkçe'],['vi','Tiếng Việt'],['th','ไทย']];
 // Each language owns its phrases, patterns and interface labels.
 const I18N=Object.fromEntries(LANGS.filter(([code])=>code!=='zh').map(([code])=>[code,{ready:false,words:{},pats:{}}]));
-I18N.zh={ready:true,words:{},pats:{},ui:{"trophy":{"stop":["停止连抽","下一张后停止"],"centuries":["女主角","收集 {n} 位女性角色"],"silver":["人气王","收集 {n} 张热度 10000 以上的卡"]},"binderSort":["图鉴排序","从高到低排序","最新收录","活力","才思","心性","声望","风采","机缘","一生寿命"]}};
+I18N.zh={ready:true,words:{},pats:{},ui:{"trophy":{"stop":["停止连抽","下一张后停止"],"centuries":["梁山女将","收集 {n} 位水浒女将"]},"binderSort":["图鉴排序","从高到低排序","最新收录","活力","才思","心性","声望","风采","机缘","一生寿命"]}};
 const loadLanguage=createLanguageLoader(I18N,WISH_CALLS,i18nWishes);
 // wishes are built from templates: fill a language's templates with the same picks as the Chinese
 function i18nWishes(lang,M){
@@ -4067,14 +4081,19 @@ const I18N_PATS=[
   ['giftQuota',/^今日已领取 (\d+) \/ (\d+) 份礼物$/],
   ['shelfReset',/^货架重置$/],['goldLv',/^([\d,]+)级可免费领取$/],
   ['g_open',/^开启 ([\d,]+) 包$/],['g_cards',/^拥有 ([\d,]+) 张卡$/],['g_level',/^升到 ([\d,]+) 级$/],['g_tier',/^拥有 ([\d,]+) 张 (R|SR|SSR|UR)$/],['g_rainbow',/^集齐 ([\d,]+) 种稀有度$/],
-  ['g_places',/^收集 ([\d,]+) 部作品的角色$/],['g_home',/^同一部作品收集 ([\d,]+) 人$/],['g_eras',/^收集 ([\d,]+) 种作品类型的角色$/],['g_old',/^收集 ([\d,]+) 张热度 5000 以上的卡$/],
-  ['g_now',/^收集 ([\d,]+) 位主角$/],['g_roles',/^收集 ([\d,]+) 种角色定位$/],['g_elders',/^收集 ([\d,]+) 位年龄 40 岁以上的角色$/],['g_century',/^收集 ([\d,]+) 位年龄 60 岁以上的角色$/],
-  ['g_babies',/^收集 ([\d,]+) 位 12 岁以下的角色$/],['g_talents',/^收集 ([\d,]+) 种不同的天赋$/],['g_gifted',/^拥有 ([\d,]+) 张带 3 个以上天赋的卡$/],['g_genius',/^拥有 ([\d,]+) 个 SSR 以上的天赋$/],
-  ['g_peak',/^拥有 ([\d,]+) 张单项属性达到 SSR 的卡$/],['g_hex',/^拥有 ([\d,]+) 张六项属性都不低于 60 的卡$/],['g_attr',/^拥有 ([\d,]+) 张(.+)达到 R 的卡$/],
+  ['g_places',/^集齐 ([\d,]+) 位天罡星好汉$/],['g_home',/^集齐 ([\d,]+) 位梁山好汉$/],['g_old',/^拥有 ([\d,]+) 张攻击力 90 以上的卡$/],
+  ['g_now',/^收集 ([\d,]+) 位恶人传角色$/],['g_roles',/^收集 ([\d,]+) 种不同职位$/],['g_elders',/^拥有 ([\d,]+) 张防御力 50 以上的卡$/],['g_century',/^拥有 ([\d,]+) 张攻击范围 90 以上的卡$/],
+  ['g_genius',/^收集 ([\d,]+) 位步军头领$/],
+  ['g_peak',/^拥有 ([\d,]+) 张攻击 80、范围 80、防御 40 以上的卡$/],['g_hex',/^拥有 ([\d,]+) 张攻击 90、范围 80 以上的卡$/],
+  ['g_body',/^拥有 ([\d,]+) 张攻击力 85 以上的卡$/],['g_mind',/^拥有 ([\d,]+) 张防御力 40 以上的卡$/],['g_joy',/^拥有 ([\d,]+) 张攻击范围 85 以上的卡$/],
+  ['g_fame',/^拥有 ([\d,]+) 张将帅头领职位的卡$/],['g_luck',/^拥有 ([\d,]+) 张双段必杀技的卡$/],
+  ['g_weapon',/^集齐 ([\d,]+) (?:把|杆|柄|条|根|个)(?:刀|枪|剑|鞭|棍|斧|锤|叉)$/],
   ['g_kinds',/^开过 ([\d,]+) 种卡包$/],['g_ten',/^开启 ([\d,]+) 个 10 张的卡包$/],['g_gold',/^开启 ([\d,]+) 个黄金包$/],['g_blue',/^开启 ([\d,]+) 个稀有类卡包$/],
   ['g_twin',/^([\d,]+) 次在一包里开出 2 张以上 SR$/],['g_hot',/^连续 ([\d,]+) 包都开出 R 以上$/],['g_dry',/^连续 ([\d,]+) 包只开出 N$/],['g_night',/^在凌晨 0–5 点开启 ([\d,]+) 包$/],
   ['g_dawn',/^在清晨 5–8 点开启 ([\d,]+) 包$/],['g_streak',/^连续 ([\d,]+) 天开包$/],['g_market',/^在市场领取 ([\d,]+) 包$/],['g_refresh',/^刷新货架 ([\d,]+) 次$/],
-  ['g_past',/^同一部作品集齐 ([\d,]+) 位主角$/],['g_namesake',/^收集 ([\d,]+) 位配角$/],['g_fav',/^收藏 ([\d,]+) 张卡$/],['g_shares',/^分享 ([\d,]+) 次卡片$/],['g_gifts',/^领取 ([\d,]+) 份礼物$/],
+  ['g_past',/^集齐五虎大将（([\d,]+) 人）$/],['g_namesake',/^集齐马军八虎骑（([\d,]+) 人）$/],
+  ['g_brothers',/^集齐 ([\d,]+) 对兄弟好汉（含阮氏三雄）$/],['g_spouses',/^集齐 ([\d,]+) 对夫妇（三位女将与丈夫）$/],['g_digs',/^集齐 ([\d,]+) 位地煞$/],
+  ['g_fav',/^收藏 ([\d,]+) 张卡$/],['g_shares',/^分享 ([\d,]+) 次卡片$/],['g_gifts',/^领取 ([\d,]+) 份礼物$/],
   ['g_total',/^获得 ([\d,]+) 个奖杯$/],
   ['expGain',/^(.+) exp\+([\d,]+)$/],['pastOf',/^(.+)的前世是：$/],
   ['packN',/^(.+包) ([\d,]+)张$/],['rarePack',/^稀有(.+)包$/],['pack',/^(.+)包$/], // the generic ones last
@@ -4136,10 +4155,10 @@ async function setLang(code,save=true){
   domI18n.restore(document.body);
   LANG=code;document.documentElement.lang=code;
   const heading=byId('gameTitle');
-  domI18n.text(heading.firstElementChild,tr('动漫'));
-  heading.lastChild.nodeValue=tr('抽卡');
-  domI18n.text(byId('gameTagline'),tr('从热门动漫角色里抽一张！'));
-  document.title=tr('动漫抽卡');
+  domI18n.text(heading.firstElementChild,tr('水浒英雄'));
+  heading.lastChild.nodeValue=tr('卡');
+  domI18n.text(byId('gameTagline'),tr('撕开一包小当家，收集一百零八将！'));
+  document.title=tr('水浒英雄卡 · 小当家典藏版');
   if(save)try{localStorage.setItem(LANG_KEY,code);}catch{}
   domI18n.translate(document.body);
   document.dispatchEvent(new Event('langchange'));
@@ -4548,7 +4567,7 @@ let screen='home',viewed=null,resultSource='home',binderReturn=null,opening=fals
 function navigationLocked(){
   return opening||batchOpening||chestBusy||swapping||!!grip||dialog.open||!levelDialog.hidden;
 }
-const BINDER_PAGE=20;
+const BINDER_PAGE=4;
 const batchButton=byId('baseBatchButton'),BATCH_UNLOCK_LEVEL=20,OTHER_BATCH_MIN=10;
 function canBatchOpen(){
   const key=save.currentPack,count=shownCount(key);
@@ -4624,6 +4643,7 @@ function show(target){
   }
   if(target==='home'&&screen!=='home'){pack3d.spin=1;pack3d.flyStart=0;}
   screen=target;document.body.dataset.screen=target;
+  if(typeof syncRotateHint==='function'&&target!=='binder'){rotateHint.hidden=true;document.body.classList.remove('binder-landscape');}
   for(const key of Object.keys(views))views[key].hidden=key!==target;
   updateSharedDock(target);
   if(target!==previous){window.scrollTo(0,0);mainViewport.scrollTop=tabScroll[target]??0;}
@@ -4772,14 +4792,9 @@ function renderPerson(p,source,animate=false,cue=null){
   cardStage.className='card-stage '+grade+(reveal?'':' lit')+(quick?' batch-rarity':'');
   card.className=`card rarity-frame ${grade}${reveal?' hold':''}${quick?' batch-flip':''}`;
   renderCardStack(source==='home'&&revealTotal>1?revealTotal:0,reveal);
-  domI18n.html(card,`<div class="card-body">${[1,2,3].map(z=>`<i class="edge" style="--z:-${z}px"></i>`).join('')}${reveal&&p.tier?'<div class="card-back" aria-hidden="true"></div>':''}<div class="card-inner">${reveal&&p.tier===4?'<div class="foil-skin" aria-hidden="true"><i></i></div>':''}${p.tier===3?`<div class="twinkles" aria-hidden="true">${'<i></i>'.repeat(11)}</div>`:''}${p.tier===4?`<div class="ur-motes" aria-hidden="true">${UR_MOTES}</div>`:''}<div class="portrait"><canvas width="672" height="352" aria-hidden="true"></canvas><div class="portrait-meta">${serial(p)}</div></div>
-    <div class="record"><div class="record-content"><div class="name-row"><span class="rarity name-grade ${grade}">${grade}</span><h2 id="personName" tabindex="-1">${safe(nameOf(p))}</h2><span class="card-score" aria-label="${p.score} 分">${p.score}</span></div>${identityLine}
-    ${p.wish?`<p class="wish"><b>此时的愿望</b>「${safe(p.wish)}」</p>`:''}
-    ${radarMarkup(p.attributes)}
-    <div class="tags-heading"><strong>天赋</strong></div>${tags?`<div class="tag-row${shown===2?' two':''}">${tags}</div>`:`<p class="no-rare">无</p>`}</div></div></div></div>`);
-  if(reveal&&p.tier)prepareCardBackArt();
-  const portraitBox=card.querySelector('.portrait'),baseCanvas=portraitBox.querySelector('canvas');
-  portrait(baseCanvas,p);
+  const artId=String(p.id).padStart(3,'0');
+  domI18n.html(card,`<div class="card-body">${[1,2,3].map(z=>`<i class="edge" style="--z:-${z}px"></i>`).join('')}<div class="card-back" aria-hidden="true"></div><div class="card-inner"><img class="card-art" src="./assets/cards/front/${artId}.webp" alt="" draggable="false"></div></div>`);
+  prepareCardBackArt(p);
   domI18n.text(byId('resultBackLabel'),source==='binder'?'返回图鉴':source==='gift'?'返回':'返回开包');
   updateAgain(source);
   ctaRow.hidden=source==='binder'||source==='gift'||batchOpening;
@@ -4788,8 +4803,7 @@ function renderPerson(p,source,animate=false,cue=null){
   byId('favoriteButton').disabled=batchOpening;
   byId('shareRow').hidden=source!=='binder'||isNamesakeCard(personKey(p));
   favoriteState();counters();show('result');
-  fitCardText();
-  if(!batchOpening)byId('personName').focus({preventScroll:true});
+  if(!batchOpening)card.focus({preventScroll:true});
   setupTwinkles();
   ctaRow.classList.toggle('waiting',reveal);
   if(reveal)ceremony(p,cue);
@@ -4831,6 +4845,7 @@ function startLenticular(box){
   requestAnimationFrame(step);
 }
 function tiltCard(event){
+  if(card.classList.contains('flipped'))return;
   const bounds=card.getBoundingClientRect();
   const x=clamp((event.clientX-bounds.x)/bounds.width,0,1),y=clamp((event.clientY-bounds.y)/bounds.height,0,1);
   clearTimeout(restTimer);card.classList.remove('rest');card.classList.add('tilting');
@@ -5532,29 +5547,50 @@ function renderBinder(){
   byId('favoritesTab').setAttribute('aria-pressed',String(binderFilter));
   updateBinderCount();
   const pages=Math.max(1,Math.ceil(ordered.length/BINDER_PAGE));binderPage=Math.min(binderPage,pages-1);
-  const pager=byId('binderPager');pager.hidden=pages<=1;
-  domI18n.html(pager,`<button type="button" data-page="-1" aria-label="上一页" ${binderPage?'':'disabled'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span><b>${binderPage+1}</b> / ${pages}</span><button type="button" data-page="1" aria-label="下一页" ${binderPage<pages-1?'':'disabled'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`);
+  const pager=byId('binderPager');pager.hidden=false;
+  domI18n.html(pager,`<button type="button" data-page="-1" aria-label="上一页" ${binderPage?'':'disabled'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span><b>${binderPage+1}</b> / ${pages} 页</span><button type="button" data-page="1" aria-label="下一页" ${binderPage<pages-1?'':'disabled'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`);
   if(ordered.length===0){
     domI18n.html(list,`<p class="empty">${filtered?'没有符合条件的卡片':binderFilter?'暂无收藏':'暂无卡片'}</p>`);
     return;
   }
-  const start=binderPage*BINDER_PAGE,people=ordered.slice(start,start+BINDER_PAGE).map(loadCollectedPerson);
-  domI18n.html(list,people.map((p,i)=>{
-    const key=personKey(p),active=favored.has(key);
-    const label=active?'取消收藏':'收藏档案';
-    return `<article class="binder-card rarity-frame ${RARITIES[p.tier].key}" style="--i:${Math.min(i,12)}">
-      <button type="button" class="binder-open" data-person="${key}">
-        <span class="thumb"><canvas width="336" height="176" aria-hidden="true"></canvas></span>
-        <span class="binder-meta"><strong>${safe(nameOf(p))}</strong><small>${birthplaceMarkup(p)} · <span>${Math.floor(p.age/12)||p.age}${p.age>=12?'岁':'个月'}</span></small></span>
-      </button>
-      <div class="portrait-meta binder-portrait-meta">${serial(p)}${cardGrade(p,key)}</div>
-      <button type="button" class="binder-favorite favorite" data-favorite="${key}" aria-pressed="${active}" aria-label="${label}" title="${label}">${icon('heart')}</button>
-    </article>`;
-  }).join(''));
-  list.querySelectorAll('canvas').forEach((canvas,i)=>portrait(canvas,people[i]));
+  const start=binderPage*BINDER_PAGE,prev=start-BINDER_PAGE;
+  const frontPeople=ordered.slice(start,start+BINDER_PAGE).map(loadCollectedPerson);
+  const backPeople=Array.from({length:BINDER_PAGE},(_,i)=>prev+i>=0&&prev+i<ordered.length?loadCollectedPerson(ordered[prev+i]):null);
+  const albumSlot=(p,side,i)=>{
+    if(!p)return '<div class="album-slot empty" aria-hidden="true"></div>';
+    const key=personKey(p),active=favored.has(key),label=active?'取消收藏':'收藏档案';
+    const grade=RARITIES[p.tier].key,id=String(p.id).padStart(3,'0');
+    return `<div class="album-slot ${grade}" style="--i:${i}">
+      <button type="button" class="album-open" data-person="${key}" aria-label="${safe(nameOf(p))}${side==='back'?'卡背':'卡面'}"><img src="./assets/cards/${side}/${id}.webp" alt="" loading="lazy" draggable="false"></button>
+      <button type="button" class="binder-favorite album-fav" data-favorite="${key}" aria-pressed="${active}" aria-label="${label}" title="${label}">${icon('heart')}</button>
+      <span class="album-slot-mark ${grade}" aria-hidden="true"></span>
+    </div>`;
+  };
+  const albumRow=(people,side)=>Array.from({length:BINDER_PAGE},(_,i)=>albumSlot(people[i],side,i)).join('');
+  domI18n.html(list,`<div class="album-book" role="group" aria-label="卡册">
+    <div class="album-sheet album-back">${albumRow(backPeople,'back')}</div>
+    <div class="album-gutter" aria-hidden="true"></div>
+    <div class="album-sheet album-front">${albumRow(frontPeople,'front')}</div>
+    <div class="album-flip" aria-hidden="true"></div>
+  </div>`);
 }
+let rotateDismissed=false;
+const rotateHint=byId('rotateHint');
+function shouldShowRotateHint(){
+  // Portrait phone-sized viewport: the landscape album is cramped, so suggest rotating.
+  return !rotateDismissed&&window.innerWidth<760&&window.innerHeight>window.innerWidth;
+}
+function syncRotateHint(){
+  const show=screen==='binder'&&shouldShowRotateHint();
+  rotateHint.hidden=!show;
+  rotateHint.setAttribute('aria-hidden',String(!show));
+  document.body.classList.toggle('binder-landscape',show);
+}
+byId('rotateDismiss').addEventListener('click',()=>{rotateDismissed=true;sfx('tick');syncRotateHint();});
+addEventListener('resize',syncRotateHint,{passive:true});
+addEventListener('orientationchange',()=>setTimeout(syncRotateHint,150),{passive:true});
 function showBinder(){
-  renderBinder();show('binder');
+  renderBinder();show('binder');syncRotateHint();
 }
 let dialogBack=null;
 function openDialog(title,html,back=null){
@@ -5608,18 +5644,12 @@ function abilityDetails(i,back=null){
   openDialog(ability.name,rankPanel(tag.tier,`第 ${number(tag.rank)} 名`,`${number(TOTAL)} 人`)+`${tag.early?`<p><b>生得太早</b>　${ability.name}要到 ${ability.since} 年前后才出现。</p>`:''}<p>${ability.description}</p>${ability.examples?`<p><b>可体现于</b>　${ability.examples}</p>`:''}`,back);
 }
 const cardStack=byId('cardStack');
-let cardBackArtStarted=false;
-function prepareCardBackArt(){
-  if(cardBackArtStarted)return;
-  cardBackArtStarted=true;
-  const texture=document.createElement('canvas');
-  texture.width=1440;
-  texture.height=2880;
-  drawCardBack(texture);
-  texture.toBlob(blob=>{
-    if(!blob){cardBackArtStarted=false;return;}
-    cardStage.style.setProperty('--card-back-art',`url(${URL.createObjectURL(blob)})`);
-  });
+function prepareCardBackArt(person){
+  if(!person||!ANIME_BY_ID.has(person.id))return;
+  const id=String(person.id).padStart(3,'0');
+  const art=`url(${new URL(`./assets/cards/back/${id}.webp`,document.baseURI).href})`;
+  cardStage.style.setProperty('--card-back-art',art);
+  document.documentElement.style.setProperty('--card-back-art',art);
 }
 function renderCardStack(total,faceDown=false){
   const hasStack=total>1,behind=hasStack?revealQueue.length:0;
@@ -5739,7 +5769,16 @@ binderSortSelect.addEventListener('change',()=>{
   binderSortSelect.toggleAttribute('data-sorted',binderSortSelect.value!=='0');
   renderBinder();mainViewport.scrollTop=0;tabScroll.binder=0;
 });
-byId('binderPager').addEventListener('click',event=>{const b=event.target.closest('[data-page]');if(!b||b.disabled)return;sfx('tick');binderPage+=Number(b.dataset.page);renderBinder();mainViewport.scrollTop=0;tabScroll.binder=0;});
+byId('binderPager').addEventListener('click',event=>{
+  const b=event.target.closest('[data-page]');if(!b||b.disabled)return;
+  const dir=Number(b.dataset.page);sfx('tick');
+  binderPage+=dir;renderBinder();mainViewport.scrollTop=0;tabScroll.binder=0;
+  const book=byId('binderList').querySelector('.album-book');
+  if(book){
+    book.classList.add(dir>0?'turn-next':'turn-prev');
+    setTimeout(()=>book.classList.remove('turn-next','turn-prev'),640);
+  }
+});
 byId('binderList').addEventListener('click',event=>{
   const favorite=event.target.closest('[data-favorite]');
   if(favorite){
@@ -5777,14 +5816,15 @@ function cardTarget(event){
   return best??event.target;
 }
 card.addEventListener('click',event=>{
-  if(batchOpening)return;
+  if(batchOpening||opening||card.classList.contains('hold'))return;
   const target=cardTarget(event);
-  if(target.closest('[data-more-tags]')){allTags();return;}
-  if(target.closest('[data-life-rank]')){lifeDetails(viewed);return;}
-  const tag=target.closest('[data-ability]');
-  if(tag)abilityDetails(Number(tag.dataset.ability));
-  const attribute=target.closest('[data-attribute]');
-  if(attribute)attributeDetails(Number(attribute.dataset.attribute));
+  if(target.closest('button,a'))return;
+  card.classList.add('turned');
+  card.classList.toggle('flipped');
+  sfx('flip');
+});
+card.addEventListener('keydown',event=>{
+  if(event.key==='Enter'||event.key===' '){event.preventDefault();card.click();}
 });
 dialog.addEventListener('click',event=>{
   if(event.target!==dialog)return;
@@ -6200,7 +6240,7 @@ shareButton.addEventListener('click',()=>{
   if(isNamesakeCard(key))return;
   if(isGifted(key)){openDialog('分享','<p>只能分享自己打开卡包获得的卡片</p>');return;}
   const code=giftSeal.encode(viewed.id,viewed.age,save.cardWishes[key]??0);
-  sharePicture=giftPicture(viewed,code,byId('personName').textContent);
+  sharePicture=giftPicture(viewed,code,nameOf(viewed));
   openDialog('分享',`<p class="share-sub">让其他人也拥有这张卡！</p><img class="share-picture" alt="" src="${sharePicture.toDataURL('image/png')}"><p class="share-code">${code}</p><div class="share-actions"><button type="button" class="claim" data-share="save">保存图片</button><button type="button" class="claim" data-share="copy" data-code="${code}">复制代码</button></div><p class="share-note">分享不会使你失去这张卡，其他人可以通过首页的礼物入口领取</p>`);
   trophyBump('shares');
 });
@@ -6765,18 +6805,12 @@ renderChest();
 
 /* ---------- trophies: ladders of goals. Reaching a rung shows a banner; nothing to claim. ---------- */
 const TROPHY_GRADES=[['#f6f8fb','#8d98ac'],['#6aa8ff','#1d4fc0'],['#b98cff','#5a2ac0'],['#ffb347','#c96a08'],['#ffffff','#7a3fe0']]; // white, blue, purple, orange, rainbow
-const TROPHY_ERAS=COLLECTION_ERA_STARTS;
-// Map a series name to one of the themed pack categories, reusing the pack regexes.
-const ANIME_TYPE_PACKS=['heat','isekai','fantasy','daily','sport','mystery','idol'];
-const ANIME_TYPE_RE=ANIME_TYPE_PACKS.map(k=>[k,PACK_KINDS[k]?.theme?.series]).filter(([,re])=>re);
-const ANIME_TYPE_FOR=series=>ANIME_TYPE_RE.find(([,re])=>re.test(series))?.[0]||'';
 var trophyReady=false;
 const trophyFirstRun=!save.trophy||!save.trophy.n;
 {const old=save.trophy??{};save.trophy={seen:old.seen??{},n:old.n??old.legacy??{},kinds:old.kinds??[],day:old.day??''};}
 const tn=key=>save.trophy.n[key]??0;
 // a rung is [goal, grade]; grade 0 white, 1 blue, 2 purple, 3 orange, 4 rainbow. Hard goals start on a higher grade.
 const TW=0,TB=1,TP=2,TO=3,TX=4;
-const attrTrack=(id,i,name,steps)=>({id,name,goal:n=>`拥有 ${n} 张${ATTRIBUTES[i].name}达到 R 的卡`,steps,value:s=>s.attr[i]});
 const trophyText=(track,n)=>{
   const copy=I18N[LANG].ui.trophy[track.id];
   return copy?[copy[0],copy[1].replace('{n}',number(n))]:[track.name,track.goal(n)];
@@ -6790,23 +6824,29 @@ const TROPHY_TRACKS=[
   {id:'ssr',name:'SSR',goal:n=>`拥有 ${n} 张 SSR`,steps:[[1,TB],[10,TP],[30,TO],[80,TX]],value:s=>s.tiers[3]},
   {id:'ur',name:'UR',goal:n=>`拥有 ${n} 张 UR`,steps:[[1,TP],[8,TO],[40,TX]],value:s=>s.tiers[4]},
   {id:'rainbow',name:'全家福',goal:n=>`集齐 ${n} 种稀有度`,steps:[[5,TP]],value:s=>s.tiers.filter(Boolean).length},
-  {id:'places',name:'巡番',goal:n=>`收集 ${n} 部作品的角色`,steps:[[30,TW],[150,TB],[500,TP],[1100,TO],[1785,TX]],value:s=>s.places},
-  {id:'home',name:'同番',goal:n=>`同一部作品收集 ${n} 人`,steps:[[5,TW],[12,TB],[20,TP],[30,TO],[44,TX]],value:s=>s.placeMax},
-  {id:'eras',name:'追番',goal:n=>`收集 ${n} 种作品类型的角色`,steps:[[2,TW],[3,TB],[4,TP],[6,TO],[7,TX]],value:s=>s.types},
-  {id:'old',name:'高人气',goal:n=>`收集 ${n} 张热度 5000 以上的卡`,steps:[[20,TW],[80,TB],[180,TP],[280,TO],[322,TX]],value:s=>s.fav5k},
-  {id:'now',name:'主角',goal:n=>`收集 ${n} 位主角`,steps:[[50,TW],[300,TB],[1000,TP],[2000,TO],[2997,TX]],value:s=>s.leads},
-  {id:'roles',name:'百态',goal:n=>`收集 ${n} 种角色定位`,steps:[[2,TW],[3,TB],[4,TP],[5,TO],[6,TX]],value:s=>s.roles},
-  {id:'elders',name:'老将',goal:n=>`收集 ${n} 位年龄 40 岁以上的角色`,steps:[[5,TW],[15,TB],[30,TP],[45,TO],[52,TX]],value:s=>s.elders},
-  {id:'century',name:'资深',goal:n=>`收集 ${n} 位年龄 60 岁以上的角色`,steps:[[2,TW],[5,TB],[8,TP],[10,TO],[12,TX]],value:s=>s.century},
-  {id:'babies',name:'少年',goal:n=>`收集 ${n} 位 12 岁以下的角色`,steps:[[10,TW],[30,TB],[60,TP],[90,TO],[110,TX]],value:s=>s.babies},
-  {id:'talents',name:'博学',goal:n=>`收集 ${n} 种不同的天赋`,steps:[[5,TW],[8,TB],[12,TP],[15,TO],[18,TX]],value:s=>s.talents},
-  {id:'gifted',name:'多才',goal:n=>`拥有 ${n} 张带 3 个以上天赋的卡`,steps:[[10,TW],[60,TB],[150,TP],[220,TO],[280,TX]],value:s=>s.gifted},
-  {id:'genius',name:'天纵',goal:n=>`拥有 ${n} 个 SSR 以上的天赋`,steps:[[1,TB],[10,TP],[60,TO],[269,TX]],value:s=>s.genius},
-  {id:'peak',name:'极致',goal:n=>`拥有 ${n} 张单项属性达到 SSR 的卡`,steps:[[1,TB],[10,TP],[40,TO],[127,TX]],value:s=>s.peak},
-  {id:'hex',name:'六边形',goal:n=>`拥有 ${n} 张六项属性都不低于 60 的卡`,steps:[[1,TB],[50,TP],[500,TO],[2714,TX]],value:s=>s.hex},
-  attrTrack('body',0,'蓬勃',[[20,TW],[80,TB],[180,TP],[280,TO],[350,TX]]),attrTrack('mind',1,'敏思',[[20,TW],[70,TB],[150,TP],[220,TO],[268,TX]]),
-  attrTrack('joy',2,'怡然',[[10,TW],[40,TB],[70,TP],[100,TO],[126,TX]]),attrTrack('fame',3,'显扬',[[1,TB],[20,TP],[100,TO],[499,TX]]),
-  attrTrack('looks',4,'卓然',[[10,TW],[50,TB],[100,TP],[150,TO],[186,TX]]),attrTrack('luck',5,'福缘',[[5,TW],[30,TB],[80,TP],[140,TO],[202,TX]]),
+  {id:'places',name:'三十六天罡',goal:n=>`集齐 ${n} 位天罡星好汉`,steps:[[36,TX]],value:s=>s.tiangang},
+  {id:'home',name:'一百零八将',goal:n=>`集齐 ${n} 位梁山好汉`,steps:[[108,TX]],value:s=>s.heroes},
+  {id:'old',name:'攻击宗师',goal:n=>`拥有 ${n} 张攻击力 90 以上的卡`,steps:[[1,TB],[3,TP],[5,TO],[6,TX]],value:s=>s.atk90},
+  {id:'now',name:'恶人传',goal:n=>`收集 ${n} 位恶人传角色`,steps:[[1,TB],[2,TP],[4,TO],[6,TX]],value:s=>s.villains},
+  {id:'roles',name:'百职',goal:n=>`收集 ${n} 种不同职位`,steps:[[15,TW],[35,TB],[55,TP],[75,TO],[91,TX]],value:s=>s.jobs},
+  {id:'elders',name:'铁骨',goal:n=>`拥有 ${n} 张防御力 50 以上的卡`,steps:[[2,TW],[4,TB],[6,TP],[8,TX]],value:s=>s.def50},
+  {id:'century',name:'百步穿杨',goal:n=>`拥有 ${n} 张攻击范围 90 以上的卡`,steps:[[1,TB],[3,TP],[5,TX]],value:s=>s.range90},
+  {id:'genius',name:'步军头领',goal:n=>`收集 ${n} 位步军头领`,steps:[[5,TW],[10,TB],[15,TP],[20,TO],[23,TX]],value:s=>s.infantry},
+  {id:'peak',name:'三项全能',goal:n=>`拥有 ${n} 张攻击 80、范围 80、防御 40 以上的卡`,steps:[[1,TX]],value:s=>s.allRound},
+  {id:'hex',name:'巅峰对决',goal:n=>`拥有 ${n} 张攻击 90、范围 80 以上的卡`,steps:[[1,TB],[2,TX]],value:s=>s.peakCard},
+  {id:'body',name:'精锐攻击',goal:n=>`拥有 ${n} 张攻击力 85 以上的卡`,steps:[[3,TW],[8,TB],[12,TP],[16,TX]],value:s=>s.atk85},
+  {id:'mind',name:'坚固防线',goal:n=>`拥有 ${n} 张防御力 40 以上的卡`,steps:[[5,TW],[10,TB],[15,TP],[20,TX]],value:s=>s.def40},
+  {id:'joy',name:'远程压制',goal:n=>`拥有 ${n} 张攻击范围 85 以上的卡`,steps:[[2,TW],[4,TB],[6,TX]],value:s=>s.range85},
+  {id:'fame',name:'统帅',goal:n=>`拥有 ${n} 张将帅头领职位的卡`,steps:[[10,TW],[20,TB],[30,TP],[43,TX]],value:s=>s.commanders},
+  {id:'looks',name:'刀锋所指',goal:n=>`集齐 ${n} 把刀`,steps:[[9,TW],[18,TB],[27,TX]],value:s=>s.weaponKinds['刀']||0},
+  {id:'weaponSpear',name:'枪出如龙',goal:n=>`集齐 ${n} 杆枪`,steps:[[5,TW],[9,TB],[13,TX]],value:s=>s.weaponKinds['枪']||0},
+  {id:'weaponSword',name:'剑心犹在',goal:n=>`集齐 ${n} 柄剑`,steps:[[3,TW],[6,TB],[9,TX]],value:s=>s.weaponKinds['剑']||0},
+  {id:'weaponWhip',name:'鞭影惊鸿',goal:n=>`集齐 ${n} 条鞭`,steps:[[2,TW],[4,TB],[6,TX]],value:s=>s.weaponKinds['鞭']||0},
+  {id:'weaponStaff',name:'棍扫千军',goal:n=>`集齐 ${n} 根棍`,steps:[[2,TW],[3,TB],[4,TX]],value:s=>s.weaponKinds['棍']||0},
+  {id:'weaponAxe',name:'斧劈华山',goal:n=>`集齐 ${n} 把斧`,steps:[[1,TB],[2,TX]],value:s=>s.weaponKinds['斧']||0},
+  {id:'weaponHammer',name:'锤定山河',goal:n=>`集齐 ${n} 个锤`,steps:[[1,TB],[2,TX]],value:s=>s.weaponKinds['锤']||0},
+  {id:'weaponFork',name:'叉海擒龙',goal:n=>`集齐 ${n} 把叉`,steps:[[1,TB],[2,TX]],value:s=>s.weaponKinds['叉']||0},
+  {id:'luck',name:'绝世必杀',goal:n=>`拥有 ${n} 张双段必杀技的卡`,steps:[[10,TW],[25,TB],[40,TP],[44,TX]],value:s=>s.doubleSkills},
   {id:'kinds',name:'尝鲜',goal:n=>`开过 ${n} 种卡包`,steps:[[3,TW],[10,TB],[18,TP],[25,TO],[32,TX]],value:s=>save.trophy.kinds.length},
   {id:'ten',name:'豪气',goal:n=>`开启 ${n} 个 10 张的卡包`,steps:[[1,TB],[5,TP],[20,TO],[30,TX]],value:s=>tn('ten')},
   {id:'gold',name:'淘金',goal:n=>`开启 ${n} 个黄金包`,steps:[[1,TW],[5,TB],[15,TP],[30,TO],[36,TX]],value:s=>tn('gold')},
@@ -6818,63 +6858,78 @@ const TROPHY_TRACKS=[
   {id:'streak',name:'常来',goal:n=>`连续 ${n} 天开包`,steps:[[2,TW],[4,TB],[7,TP],[14,TO],[20,TX]],value:s=>tn('streak')},
   {id:'market',name:'常客',goal:n=>`在市场领取 ${n} 包`,steps:[[10,TW],[40,TB],[100,TP],[250,TO],[300,TX]],value:s=>tn('market')},
   {id:'refresh',retired:true,name:'挑剔',goal:n=>`刷新货架 ${n} 次`,steps:[[5,TW],[20,TB],[60,TP],[150,TO],[180,TX]],value:s=>tn('refresh')},
-  {id:'past',name:'主角团',goal:n=>`同一部作品集齐 ${n} 位主角`,steps:[[2,TW],[4,TB],[8,TP],[15,TO],[27,TX]],value:s=>s.seriesLeadMax},
-  {id:'namesake',name:'配角团',goal:n=>`收集 ${n} 位配角`,steps:[[20,TW],[100,TB],[400,TP],[800,TO],[1284,TX]],value:s=>s.supports},
+  {id:'past',name:'五虎将',goal:n=>`集齐五虎大将（${n} 人）`,steps:[[1,TB],[5,TX]],value:s=>s.fiveTigers},
+  {id:'namesake',name:'八虎骑',goal:n=>`集齐马军八虎骑（${n} 人）`,steps:[[2,TW],[4,TB],[6,TP],[8,TX]],value:s=>s.eightRiders},
   {id:'fav',name:'心头好',goal:n=>`收藏 ${n} 张卡`,steps:[[5,TW],[20,TB],[50,TP],[100,TO],[120,TX]],value:s=>save.favorites.length},
   {id:'shares',name:'分享',goal:n=>`分享 ${n} 次卡片`,steps:[[1,TW],[5,TB],[20,TP],[50,TO],[60,TX]],value:s=>tn('shares')},
   {id:'gifts',name:'礼物',goal:n=>`领取 ${n} 份礼物`,steps:[[1,TB],[5,TP],[15,TO],[24,TX]],value:s=>tn('gifts')},
   {id:'ads',retired:true,name:'支持',goal:n=>`${n} 次`,steps:[[3,TW],[10,TB],[30,TP],[80,TO],[120,TX]],value:s=>tn('ads')},
-  {id:'centuries',steps:[[20,TW],[200,TB],[800,TP],[1600,TO],[2510,TX]],value:s=>s.females},
-  {id:'silver',steps:[[5,TW],[20,TB],[60,TP],[100,TO],[123,TX]],value:s=>s.fav10k},
+  {id:'centuries',steps:[[1,TB],[2,TP],[3,TO],[4,TX]],value:s=>s.females},
+  {id:'digs',name:'七十二地煞',goal:n=>`集齐 ${n} 位地煞`,steps:[[18,TW],[36,TB],[54,TP],[72,TX]],value:s=>s.digs},
+  {id:'brothers',name:'兄弟',goal:n=>`集齐 ${n} 对兄弟好汉（含阮氏三雄）`,steps:[[11,TX]],value:s=>s.brotherGroups},
+  {id:'spouses',name:'夫妇',goal:n=>`集齐 ${n} 对夫妇（三位女将与丈夫）`,steps:[[1,TB],[2,TP],[3,TX]],value:s=>s.coupleGroups},
+  {id:'highAtk',name:'最强攻击',goal:n=>`拥有 ${n} 张攻击力 80 以上的卡`,steps:[[5,TW],[15,TB],[25,TP],[34,TX]],value:s=>s.highAtk},
+  {id:'highRange',name:'远程覆盖',goal:n=>`拥有 ${n} 张攻击范围 80 以上的卡`,steps:[[2,TW],[5,TB],[8,TP]],value:s=>s.highRange},
+  {id:'highDef',name:'铜墙铁壁',goal:n=>`拥有 ${n} 张防御力 60 以上的卡`,steps:[[2,TW],[5,TB],[8,TP]],value:s=>s.highDef},
   {id:'total',name:'奖杯',goal:n=>`获得 ${n} 个奖杯`,steps:[[20,TW],[60,TB],[100,TP],[150,TO],[205,TX]],value:s=>s.total},
 ];
 const stepGoal=(track,k)=>track.steps[k][0],stepGrade=(track,k)=>k<0?-1:track.steps[k][1];
 let trophyProgress=null;
-const centuryIndex=year=>Math.floor((year-1)/100);
+// Water Margin card identity comes from the card list; stats come from the card backs.
+const SHUIHU_BY_ID=new Map(CARDS.map(card=>[card.id,card]));
+const FIVE_TIGERS=new Set([5,6,7,8,15]);
+// Every brother pair/clan in the 108, including the Ruan trio; a group counts only when complete.
+const BROTHER_GROUPS=[[1,76],[24,80],[27,29,31],[28,30],[34,35],[39,100],[62,63],[68,69],[90,91],[92,93],[94,95]];
+const COUPLE_GROUPS=[[58,59],[100,101],[102,103]]; // 王英/扈三娘, 孙新/顾大嫂, 张青/孙二娘
+const plainText=value=>String(value??'').trim();
+const statNumber=(stat,key)=>{const raw=plainText(stat?.[key]);return /^\d+$/.test(raw)?Number(raw):0;};
 function trophyStats(){
   if(trophyProgress?.keys!==save.keys||trophyProgress.count>save.keys.length)trophyProgress={
-    keys:save.keys,count:0,places:new Map(),roles:new Set(),talents:new Set(),eras:[0,0,0,0,0],types:new Set(),leadSeries:new Map(),
-    s:{tiers:[0,0,0,0,0],attr:[0,0,0,0,0,0],famous:0,old:0,now:0,elders:0,century:0,babies:0,gifted:0,genius:0,peak:0,hex:0,centuries:0,silver:0,total:0,
-       fav5k:0,fav10k:0,leads:0,supports:0,females:0,works:0,typeCount:0},
+    keys:save.keys,count:0,
+    s:{tiers:[0,0,0,0,0],tiangang:0,heroes:0,villains:0,females:0,
+       atk85:0,atk90:0,def40:0,def50:0,range85:0,range90:0,allRound:0,peakCard:0,
+       commanders:0,doubleSkills:0,infantry:0,eightRiders:0,fiveTigers:0,
+       weaponKinds:{},brotherGroups:0,coupleGroups:0,jobs:0,total:0,
+       digs:0,highAtk:0,highRange:0,highDef:0,_jobs:new Set(),_owned:new Set()},
   };
-  const {s,places,roles,talents,eras,types,leadSeries}=trophyProgress;
+  const {s}=trophyProgress;
   for(let i=trophyProgress.count;i<save.keys.length;i++){
-    const key=save.keys[i];
-    let m;
-    {
-      try{
-        const p=loadPerson(key);
-        const attr=p.attributes.map(a=>a.tier),tags=p.tags.map(t=>[t.i,t.tier]);
-        m={tier:p.tier,place:p.place,birth:p.birth,era:TROPHY_ERAS.filter(y=>p.birth>=y).length,
-          life:p.life,age:p.age,role:p.role,hist:!!p.historical,attr,low:Math.min(...p.attributes.map(a=>a.score)),tags,
-          series:p.series||'',favourites:p.favourites||0,female:!!p.female,
-          crossedCentury:centuryIndex(p.birth)!==centuryIndex(p.year),
-          silver:p.age>=70*12&&tags.some(([,tier])=>tier>=3)};
-      }
-      catch{m={tier:0,place:'',birth:0,era:2,life:0,age:999,role:'',hist:false,attr:[0,0,0,0,0,0],low:0,tags:[]};}
+    const pid=Number(String(save.keys[i]).split(':')[0]);
+    const card=SHUIHU_BY_ID.get(pid);
+    const stat=CARD_STATS[String(pid)]||{};
+    s._owned.add(pid);
+    if(pid>=37&&pid<=108)s.digs++;
+    if(card){
+      if(card.group==='天罡')s.tiangang++;
+      if(pid<=108)s.heroes++;else s.villains++;
+      const person=ANIME_BY_ID.get(pid);
+      if(person){s.tiers[person.tier]++;if(person.female)s.females++;}
+      if(FIVE_TIGERS.has(pid))s.fiveTigers++;
     }
-    s.tiers[m.tier]++;places.set(m.place,(places.get(m.place)??0)+1);eras[m.era]++;roles.add(m.role);
-    if(m.hist)s.famous++;if(m.birth<-5000)s.old++;if(m.birth>=1950)s.now++;
-    // Age is stored in months for every card. Anime cards have no lifespan, so these three
-    // tracks have to read the age instead of the life expectancy.
-    if(m.age>=40*12)s.elders++;if(m.age>=60*12)s.century++;if(m.age<12*12)s.babies++;
-    m.attr.forEach((t,i)=>{if(t>=1)s.attr[i]++;});if(m.attr.some(t=>t>=3))s.peak++;if(m.low>=60)s.hex++;
-    if(m.tags.length>=3)s.gifted++;for(const [i,t] of m.tags){talents.add(i);if(t>=3)s.genius++;}
-    if(m.crossedCentury)s.centuries++;
-    if(m.silver)s.silver++;
-    if(m.favourites>=5000)s.fav5k++;
-    if(m.favourites>=10000)s.fav10k++;
-    if(m.role==='主角'){
-      s.leads++;
-      if(m.series)leadSeries.set(m.series,(leadSeries.get(m.series)??0)+1);
-    }
-    if(m.role==='配角')s.supports++;
-    if(m.female)s.females++;
-    if(m.series){const type=ANIME_TYPE_FOR(m.series);if(type)types.add(type);}
+    const attack=statNumber(stat,'attack'),range=statNumber(stat,'range'),defense=statNumber(stat,'defense');
+    const job=plainText(stat.job),weapon=plainText(stat.weapon),skill=plainText(stat.skill);
+    if(attack>=80)s.highAtk++;
+    if(range>=80)s.highRange++;
+    if(defense>=60)s.highDef++;
+    if(attack>=85)s.atk85++;
+    if(attack>=90)s.atk90++;
+    if(defense>=40)s.def40++;
+    if(defense>=50)s.def50++;
+    if(range>=85)s.range85++;
+    if(range>=90)s.range90++;
+    if(attack>=80&&range>=80&&defense>=40)s.allRound++;
+    if(attack>=90&&range>=80)s.peakCard++;
+    if(/大将|元帅|统领|头领|军师/.test(job))s.commanders++;
+    if(/步军/.test(job))s.infantry++;
+    if(/八虎骑/.test(job))s.eightRiders++;
+    if(skill.includes('·'))s.doubleSkills++;
+    if(job)s._jobs.add(job);
+    if(weapon){const kind=weapon[weapon.length-1];s.weaponKinds[kind]=(s.weaponKinds[kind]||0)+1;}
   }
   trophyProgress.count=save.keys.length;
-  s.places=places.size;s.placeMax=Math.max(0,...places.values());s.eraMin=Math.min(...eras);s.roles=roles.size;s.talents=talents.size;
-  s.types=types.size;s.seriesLeadMax=Math.max(0,...leadSeries.values());
+  s.jobs=s._jobs.size;
+  s.brotherGroups=BROTHER_GROUPS.filter(group=>group.every(id=>s._owned.has(id))).length;
+  s.coupleGroups=COUPLE_GROUPS.filter(group=>group.every(id=>s._owned.has(id))).length;
   return s;
 }
 function trophyStates(){

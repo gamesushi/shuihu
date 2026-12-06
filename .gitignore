@@ -11,3 +11,5 @@ Thumbs.db
 100bcards-save-*.json
 100bcards-save-*.txt
 .vercel
+
+.playwright-cli/

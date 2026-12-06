@@ -4,21 +4,21 @@ const BASE_CARD_WEIGHTS=[1000,500,100,10,1];
 // two thirds N; the rest keep their usual proportions
 const NAME_PACK_WEIGHTS=[2*BASE_CARD_WEIGHTS.slice(1).reduce((a,b)=>a+b,0),...BASE_CARD_WEIGHTS.slice(1)];
 const PACK_KINDS={
-  base:{name:'基础包',groups:null,weights:BASE_CARD_WEIGHTS,lon:null},
-  rare:{name:'稀有包',groups:null,weights:[0,500,100,10,1],lon:null},
-  gold:{name:'黄金包',groups:null,weights:[0,0,0,1,0],lon:null},
-  past:{name:'经典主角包',groups:null,weights:NAME_PACK_WEIGHTS,lon:null,theme:{part:'主角'}},
-  namesake:{name:'经典配角包',groups:null,weights:NAME_PACK_WEIGHTS,lon:null,theme:{part:'配角'}},
+  base:{name:'小当家原味包',groups:null,weights:BASE_CARD_WEIGHTS,lon:null},
+  rare:{name:'天罡精选包',groups:null,weights:[0,500,100,10,1],lon:null},
+  gold:{name:'三十六天罡包',groups:null,weights:[0,0,0,1,0],lon:null},
+  past:{name:'梁山好汉包',groups:null,weights:NAME_PACK_WEIGHTS,lon:null,theme:{part:'主角'}},
+  namesake:{name:'水浒恶人包',groups:null,weights:NAME_PACK_WEIGHTS,lon:null,theme:{part:'配角'}},
 };
 // Anime shelves replace country, era, gender and famous packs.
 const SERIES={
-  heat:'航海王|海贼王|火影忍者|猎人|全职猎人|鬼灭之刃|咒术回战|死神|我的英雄学院|钢之炼金术师|进击的巨人|妖精的尾巴|黑色五叶草|七大罪|炎炎消防队|东京复仇者|一拳超人|龙珠|银魂|JOJO|JoJo',
-  isekai:'异世界|转生|从零开始|无职转生|OVERLORD|刀剑神域|史莱姆|盾之勇者|葬送的芙莉莲|关于我转生|Re：',
-  fantasy:'葬送的芙莉莲|剑风传奇|Fate|魔法|魔女|妖精的尾巴|鬼灭之刃|咒术回战|钢之炼金术师|猎人|七大罪|斩·赤红|黑色五叶草|进击的巨人',
-  daily:'轻音|CLANNAD|辉夜大小姐|水果篮子|间谍过家家|冰菓|日常|邻座的|四月是你的谎言|吹响吧|声之形|孤独摇滚|LoveLive|学园偶像|赛马娘|化物语|少女终末|五等分|更衣人偶',
-  sport:'排球|灌篮高手|黑子的篮球|网球|足球|蓝色监狱|食戟之灵|乒乓|棒球|飙速|Free!|头文字D|弱足',
-  mystery:'死亡笔记|文豪野犬|约定的梦幻岛|心理测量|寄生兽|东京喰种|地缚少年|弹丸论破|怪物|来自深渊',
-  idol:'LoveLive|偶像|赛马娘|轻音少女|孤独摇滚|吹响吧|学园偶像',
+  heat:'小当家水浒卡',
+  isekai:'小当家水浒卡',
+  fantasy:'小当家水浒卡',
+  daily:'小当家水浒卡',
+  sport:'小当家水浒卡',
+  mystery:'小当家水浒卡',
+  idol:'小当家水浒卡',
 };
 const RARE_WEIGHTS=[0,500,100,10,1];
 const POP_WEIGHTS=[0,0,15,55,30];
@@ -30,32 +30,32 @@ function addPack(key,name,shelf,weights,accent,theme,famous){
   PACK_KINDS[key]={name,groups:null,weights,lon:null,shelf,accent,theme:themeOf(theme),famous};
 }
 for(const [key,name,accent,spec] of [
-  ['heat','热血包','#e23d2b','heat'],
-  ['isekai','异世界包','#7c4dff','isekai'],
-  ['fantasy','奇幻包','#1f8f86','fantasy'],
-  ['daily','日常包','#e07a9a','daily'],
-  ['sport','竞技包','#14b8a6','sport'],
-  ['mystery','悬疑包','#3d4a66','mystery'],
-  ['idol','偶像包','#ff4f8b','idol'],
-  ['heroine','女主包','#e0558a',{female:true,part:'主角'}],
-  ['hero','男主包','#2456c8',{female:false,part:'主角'}],
-  ['support','配角包','#6b7c75',{part:'配角'}],
+  ['heat','好汉包','#e23d2b','heat'],
+  ['isekai','聚义包','#7c4dff','isekai'],
+  ['fantasy','英雄包','#1f8f86','fantasy'],
+  ['daily','童年包','#e07a9a','daily'],
+  ['sport','武将包','#14b8a6','sport'],
+  ['mystery','恶人包','#3d4a66','mystery'],
+  ['idol','女将包','#ff4f8b','idol'],
+  ['heroine','一丈青包','#e0558a',{female:true,part:'主角'}],
+  ['hero','天罡男将包','#2456c8',{female:false,part:'主角'}],
+  ['support','恶人传包','#6b7c75',{part:'配角'}],
 ]){
   addPack(key,name,'normal',BASE_CARD_WEIGHTS,accent,spec);
   addPack(key+'Rare','稀有'+name,'blue',RARE_WEIGHTS,accent,spec);
 }
 for(const [key,name,accent,spec] of [
-  ['popHeat','人气热血包','#e23d2b','heat'],
-  ['popIsekai','人气异世界包','#7c4dff','isekai'],
-  ['popHeroine','人气女主包','#e0558a',{female:true,part:'主角'}],
-  ['popLead','人气主角包','#e2a23a',{part:'主角'}],
+  ['popHeat','人气好汉包','#e23d2b','heat'],
+  ['popIsekai','人气聚义包','#7c4dff','isekai'],
+  ['popHeroine','人气女将包','#e0558a',{female:true,part:'主角'}],
+  ['popLead','人气天罡包','#e2a23a',{part:'主角'}],
 ]) addPack(key,name,'purple',POP_WEIGHTS,accent,spec);
-PACK_KINDS.superRare={name:'超稀有包',groups:null,weights:[0,0,100,10,1],lon:null,shelf:'purple'};
-PACK_KINDS.mega={name:'超大稀有包',groups:null,weights:[0,500,100,10,1],lon:null,shelf:'purple'};
+PACK_KINDS.superRare={name:'水浒典藏包',groups:null,weights:[0,0,100,10,1],lon:null,shelf:'purple'};
+PACK_KINDS.mega={name:'百单八将包',groups:null,weights:[0,500,100,10,1],lon:null,shelf:'purple'};
 PACK_KINDS.rare.shelf='blue';
 PACK_KINDS.gold.shelf='gold';
 const FAMOUS_PACK_ODDS={regularTiers:[3],urChance:.35};
-PACK_KINDS.goldFamous={name:'黄金人气包',groups:null,weights:[0,0,0,65,35],lon:null,shelf:'gold',accent:'#e2a23a',famous:FAMOUS_PACK_ODDS};
+PACK_KINDS.goldFamous={name:'天罡恶人包',groups:null,weights:[0,0,0,65,35],lon:null,shelf:'gold',accent:'#e2a23a',famous:FAMOUS_PACK_ODDS};
 const packKind=key=>PACK_KINDS[String(key).split(':')[0]]??PACK_KINDS.base;
 const packCards=key=>Number(String(key).split(':')[1])||1;
 function packTiers(key){
