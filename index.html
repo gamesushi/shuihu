@@ -94,6 +94,7 @@
   </section>
   <section class="binder" id="binderView" hidden aria-labelledby="binderTitle">
     <h2 id="binderTitle">图鉴</h2><p id="binderCount"></p>
+    <div class="trade-entry"><button type="button" id="tradeButton">重复卡交易 <span id="tradeBadge" hidden></span></button></div>
     <details class="binder-tools">
       <summary>筛选与排序</summary>
       <div class="binder-controls">
@@ -128,7 +129,6 @@
     <div class="home-foot"><div class="foot-left"><button type="button" class="lang-button" id="langButton" aria-label="语言"></button></div><p class="counter" id="homeCount"></p><div class="foot-right"><button type="button" class="archive-dock-button" id="archiveButton" aria-label="存档管理" aria-haspopup="dialog" aria-controls="dialog" hidden><span data-icon="archive" aria-hidden="true"></span><span>存档</span></button><button type="button" class="lang-button gift-button" id="giftButton" aria-label="礼物"><span class="gift-color-icon" data-entry="gift"></span><span>礼物</span></button></div></div>
   </footer>
 </div>
-<div class="rotate-hint" id="rotateHint" hidden aria-hidden="true"><div class="rotate-icon"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="18" y="8" width="28" height="48" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><path d="M8 40a26 26 0 0 0 48 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="m50 34 7 6-7 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>请横屏查看卡册</b><small>旋转手机以获得完整卡册视图</small><button type="button" id="rotateDismiss">仍要竖屏查看</button></div>
 <div class="flash" id="flash" aria-hidden="true"></div>
 <div class="ur-splash" id="urSplash" aria-hidden="true"><i></i><u></u><b>UR</b></div>
 <canvas id="fx" aria-hidden="true"></canvas>

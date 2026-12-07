@@ -10,7 +10,7 @@ import { BIRTH_ANCHORS, FAMOUS_MERIT_BY_NAME, ATTRIBUTE_QUANTILES, LONGEVITY_IDS
 import { ANIME_CHARACTERS } from './data/anime.js';
 import { ANIME_FACTS } from './data/anime-facts.js';
 import { CARD_STATS } from './data/card-stats.js';
-import { CARDS } from './data/cards.js';
+import { CARDS, CARD_BY_ID } from './data/cards.js';
 import { createLanguageLoader } from './i18n/loader.js';
 import { createSaveStorage } from './game/save-storage.js';
 import { encodeArchive, decodeArchive, ARCHIVE_FORMAT, ARCHIVE_VERSION } from './game/archive-code.js';
@@ -3792,10 +3792,14 @@ function readUrPity(value,keys,gifted){
   const gifts=new Set(gifted);
   return keys.some(key=>!gifts.has(key)&&loadPerson(key).tier===4)?-1:0;
 }
-const freshSave=()=>({keys:[],favorites:[],pending:null,draws:0,sound:true,guideSeen:false,wishHistory:[],cardWishes:{},drama:dramaState(),packs:{'base:1':BASE_START},baseLimited:true,chests:0,pity:{off:false,boost:0},pitySR:{off:false,boost:0},urPity:0,currentPack:'base:1',market:null,gifted:[],pastLives:{},nameOverrides:{},freeUsed:[],giftDay:null,trophy:null,level:{lv:1,charge:0},parked:{}});
+const freshSave=()=>({keys:[],duplicates:{},favorites:[],pending:null,draws:0,sound:true,guideSeen:false,wishHistory:[],cardWishes:{},drama:dramaState(),packs:{'base:1':BASE_START},baseLimited:true,chests:0,pity:{off:false,boost:0},pitySR:{off:false,boost:0},urPity:0,currentPack:'base:1',market:null,gifted:[],pastLives:{},nameOverrides:{},freeUsed:[],giftDay:null,trophy:null,level:{lv:1,charge:0},parked:{}});
 function normalizeSave(raw){
   const keys=Array.isArray(raw.keys)?[...new Set(raw.keys.filter(validKey))]:[];
   const present=new Set(keys);
+  const dup=(v)=>{const out={};for(const [k,n] of Object.entries(v&&typeof v==='object'?v:{})){
+    const id=Number(k);if(Number.isInteger(id)&&id>=1&&id<=114&&Number.isInteger(n)&&n>0&&n<=999)out[id]=n;
+  }return out;};
+  const duplicates=dup(raw.duplicates);
   const favorites=Array.isArray(raw.favorites)?[...new Set(raw.favorites.filter(key=>present.has(key)))]:[];
   const validWish=id=>Number.isInteger(id)&&id>=0&&id<WISH_BY_ID.length;
   const cardWishes=Object.fromEntries(Object.entries(raw.cardWishes??{}).filter(([key,id])=>present.has(key)&&validWish(id)&&id>0));
@@ -3831,7 +3835,7 @@ function normalizeSave(raw){
       pending=null;
     }
   }
-  return {keys,favorites,wishHistory,cardWishes,pending,draws:Number.isSafeInteger(raw.draws)&&raw.draws>=0?raw.draws:0,sound:raw.sound!==false,guideSeen:raw.guideSeen===true,drama,packs,currentPack,market,gifted,pastLives,nameOverrides,freeUsed,giftDay,trophy,level,parked,baseLimited:true,chests:Number.isSafeInteger(raw.chests)&&raw.chests>=0?raw.chests:0,pity:readPity(raw.pity,.8,keys),pitySR:readPity(raw.pitySR,.5,keys),urPity};
+  return {keys,duplicates,favorites,wishHistory,cardWishes,pending,draws:Number.isSafeInteger(raw.draws)&&raw.draws>=0?raw.draws:0,sound:raw.sound!==false,guideSeen:raw.guideSeen===true,drama,packs,currentPack,market,gifted,pastLives,nameOverrides,freeUsed,giftDay,trophy,level,parked,baseLimited:true,chests:Number.isSafeInteger(raw.chests)&&raw.chests>=0?raw.chests:0,pity:readPity(raw.pity,.8,keys),pitySR:readPity(raw.pitySR,.5,keys),urPity};
 }
 const ANIME_POOLS=ANIME_CHARACTERS.reduce((pools,card)=>{pools[card.tier].push(card);return pools;},[[],[],[],[],[]]);
 const ANIME_SCORE=[[35,92],[100,118],[120,138],[140,158],[160,186]];
@@ -3943,10 +3947,9 @@ function animeAccepts(card,theme){
 }
 function drawAnimeCard(tier,owned,theme){
   const pool=(ANIME_POOLS[tier]||[]).filter(card=>animeAccepts(card,theme));
-  const open=pool.filter(card=>!owned.has(card.id));
-  const source=open.length?open:pool;
-  if(!source.length)return null;
-  return buildAnimePerson(source[Math.floor(Math.random()*source.length)]);
+  if(!pool.length)return null;
+  // Duplicate cards are allowed: the pool is drawn at random, including cards already owned.
+  return buildAnimePerson(pool[Math.floor(Math.random()*pool.length)]);
 }
 const animePhotos=new Map();
 function paintAnimePortrait(canvas,person){
@@ -4093,6 +4096,7 @@ const I18N_PATS=[
   ['g_dawn',/^在清晨 5–8 点开启 ([\d,]+) 包$/],['g_streak',/^连续 ([\d,]+) 天开包$/],['g_market',/^在市场领取 ([\d,]+) 包$/],['g_refresh',/^刷新货架 ([\d,]+) 次$/],
   ['g_past',/^集齐五虎大将（([\d,]+) 人）$/],['g_namesake',/^集齐马军八虎骑（([\d,]+) 人）$/],
   ['g_brothers',/^集齐 ([\d,]+) 对兄弟好汉（含阮氏三雄）$/],['g_spouses',/^集齐 ([\d,]+) 对夫妇（三位女将与丈夫）$/],['g_digs',/^集齐 ([\d,]+) 位地煞$/],
+  ['g_fourVillains',/^集齐 ([\d,]+) 位四大恶人$/],
   ['g_fav',/^收藏 ([\d,]+) 张卡$/],['g_shares',/^分享 ([\d,]+) 次卡片$/],['g_gifts',/^领取 ([\d,]+) 份礼物$/],
   ['g_total',/^获得 ([\d,]+) 个奖杯$/],
   ['expGain',/^(.+) exp\+([\d,]+)$/],['pastOf',/^(.+)的前世是：$/],
@@ -4567,7 +4571,7 @@ let screen='home',viewed=null,resultSource='home',binderReturn=null,opening=fals
 function navigationLocked(){
   return opening||batchOpening||chestBusy||swapping||!!grip||dialog.open||!levelDialog.hidden;
 }
-const BINDER_PAGE=4;
+const BINDER_PAGE=20;
 const batchButton=byId('baseBatchButton'),BATCH_UNLOCK_LEVEL=20,OTHER_BATCH_MIN=10;
 function canBatchOpen(){
   const key=save.currentPack,count=shownCount(key);
@@ -4643,7 +4647,6 @@ function show(target){
   }
   if(target==='home'&&screen!=='home'){pack3d.spin=1;pack3d.flyStart=0;}
   screen=target;document.body.dataset.screen=target;
-  if(typeof syncRotateHint==='function'&&target!=='binder'){rotateHint.hidden=true;document.body.classList.remove('binder-landscape');}
   for(const key of Object.keys(views))views[key].hidden=key!==target;
   updateSharedDock(target);
   if(target!==previous){window.scrollTo(0,0);mainViewport.scrollTop=tabScroll[target]??0;}
@@ -5007,7 +5010,8 @@ function drawFromPack(key,state=save.drama,lv=save.level.lv){
 function collectCard(who,queue){
   binderIndex.invalidate(personKey(who));
   const key=personKey(who);
-  if(!save.keys.includes(key))save.keys.push(key);
+  if(save.keys.includes(key))save.duplicates[who.id]=(save.duplicates[who.id]??0)+1;
+  else save.keys.push(key);
   save.wishHistory=rememberWish(save.wishHistory,who.wishId);
   if(who.wishId&&who.wishId!==loadPerson(key).wishId)save.cardWishes[key]=who.wishId;
   else delete save.cardWishes[key];
@@ -5016,9 +5020,9 @@ function collectCard(who,queue){
 // Every card of a multi-card pack is decided before tearing, so the tear can glow with the pack's best card.
 function drawPackRest(first,queue,packKey){
   const total=packCards(packKey);if(total<=1)return [];
-  const keep={keys:save.keys,wishHistory:save.wishHistory.slice(),cardWishes:{...save.cardWishes},drama:JSON.parse(JSON.stringify(save.drama)),urPity:save.urPity};
+  const keep={keys:save.keys,duplicates:{...save.duplicates},wishHistory:save.wishHistory.slice(),cardWishes:{...save.cardWishes},drama:JSON.parse(JSON.stringify(save.drama)),urPity:save.urPity};
   const rest=[],progress=packPityProgress();
-  save.keys=keep.keys.slice();
+  save.keys=keep.keys.slice();save.duplicates={...keep.duplicates};
   try{
     collectCard(first,queue);
     advancePackPity(progress,first.tier);
@@ -5390,7 +5394,7 @@ function collectPendingPack(batch=false){
   const people=[person,...revealQueue],tiers=people.map(p=>p.tier);
   trophyOnPack(packKey,people);pityAfterPack(people);
   if(batch){batchPacksLeft--;tiers.forEach(gainExp);}else addCharge(tiers);
-  storeSave();counters();
+  storeSave();counters();updateTradeBadge();
   return person;
 }
 function finishPack(){
@@ -5547,50 +5551,83 @@ function renderBinder(){
   byId('favoritesTab').setAttribute('aria-pressed',String(binderFilter));
   updateBinderCount();
   const pages=Math.max(1,Math.ceil(ordered.length/BINDER_PAGE));binderPage=Math.min(binderPage,pages-1);
-  const pager=byId('binderPager');pager.hidden=false;
+  const pager=byId('binderPager');pager.hidden=pages<=1;
   domI18n.html(pager,`<button type="button" data-page="-1" aria-label="上一页" ${binderPage?'':'disabled'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span><b>${binderPage+1}</b> / ${pages} 页</span><button type="button" data-page="1" aria-label="下一页" ${binderPage<pages-1?'':'disabled'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`);
   if(ordered.length===0){
     domI18n.html(list,`<p class="empty">${filtered?'没有符合条件的卡片':binderFilter?'暂无收藏':'暂无卡片'}</p>`);
     return;
   }
-  const start=binderPage*BINDER_PAGE,prev=start-BINDER_PAGE;
-  const frontPeople=ordered.slice(start,start+BINDER_PAGE).map(loadCollectedPerson);
-  const backPeople=Array.from({length:BINDER_PAGE},(_,i)=>prev+i>=0&&prev+i<ordered.length?loadCollectedPerson(ordered[prev+i]):null);
-  const albumSlot=(p,side,i)=>{
-    if(!p)return '<div class="album-slot empty" aria-hidden="true"></div>';
+  const start=binderPage*BINDER_PAGE;
+  const people=ordered.slice(start,start+BINDER_PAGE).map(loadCollectedPerson);
+  domI18n.html(list,people.map((p,i)=>{
     const key=personKey(p),active=favored.has(key),label=active?'取消收藏':'收藏档案';
     const grade=RARITIES[p.tier].key,id=String(p.id).padStart(3,'0');
-    return `<div class="album-slot ${grade}" style="--i:${i}">
-      <button type="button" class="album-open" data-person="${key}" aria-label="${safe(nameOf(p))}${side==='back'?'卡背':'卡面'}"><img src="./assets/cards/${side}/${id}.webp" alt="" loading="lazy" draggable="false"></button>
-      <button type="button" class="binder-favorite album-fav" data-favorite="${key}" aria-pressed="${active}" aria-label="${label}" title="${label}">${icon('heart')}</button>
-      <span class="album-slot-mark ${grade}" aria-hidden="true"></span>
-    </div>`;
-  };
-  const albumRow=(people,side)=>Array.from({length:BINDER_PAGE},(_,i)=>albumSlot(people[i],side,i)).join('');
-  domI18n.html(list,`<div class="album-book" role="group" aria-label="卡册">
-    <div class="album-sheet album-back">${albumRow(backPeople,'back')}</div>
-    <div class="album-gutter" aria-hidden="true"></div>
-    <div class="album-sheet album-front">${albumRow(frontPeople,'front')}</div>
-    <div class="album-flip" aria-hidden="true"></div>
-  </div>`);
+    const count=save.duplicates?.[p.id]?save.duplicates[p.id]+1:1;
+    return `<article class="binder-tile rarity-frame ${grade}" style="--i:${Math.min(i,12)}">
+      <button type="button" class="binder-tile-open" data-person="${key}" aria-label="${safe(nameOf(p))}卡面"><img src="./assets/cards/front/${id}.webp" alt="" loading="lazy" draggable="false"></button>
+      ${count>1?`<span class="binder-tile-dup" aria-label="重复 ${count} 张">×${count}</span>`:''}
+      <button type="button" class="binder-favorite binder-tile-fav" data-favorite="${key}" aria-pressed="${active}" aria-label="${label}" title="${label}">${icon('heart')}</button>
+    </article>`;
+  }).join(''));
 }
-let rotateDismissed=false;
-const rotateHint=byId('rotateHint');
-function shouldShowRotateHint(){
-  // Portrait phone-sized viewport: the landscape album is cramped, so suggest rotating.
-  return !rotateDismissed&&window.innerWidth<760&&window.innerHeight>window.innerWidth;
+/* ---------- duplicate cards: exchange one for a random card, or five for a fresh pack ---------- */
+const TRADE_PACK='mega:1'; // 百单八将包
+const tradeTotal=()=>Object.values(save.duplicates??{}).reduce((a,b)=>a+b,0);
+function updateTradeBadge(){
+  const badge=byId('tradeBadge'),n=tradeTotal();
+  badge.hidden=!n;badge.textContent=String(n);
 }
-function syncRotateHint(){
-  const show=screen==='binder'&&shouldShowRotateHint();
-  rotateHint.hidden=!show;
-  rotateHint.setAttribute('aria-hidden',String(!show));
-  document.body.classList.toggle('binder-landscape',show);
+function tradeCard(id){
+  const count=save.duplicates[id]??0;
+  if(count<=0)return null;
+  const owned=new Set(save.keys.map(key=>Number(key.split(':')[0])));
+  const card=CARD_BY_ID.get(id),tier=card?ANIME_BY_ID.get(id)?.tier??card.tier:0;
+  const sameTier=ANIME_CHARACTERS.filter(c=>c.tier===tier&&!owned.has(c.id));
+  const pool=sameTier.length?sameTier:ANIME_CHARACTERS.filter(c=>!owned.has(c.id));
+  const source=pool.length?pool:ANIME_CHARACTERS;
+  const picked=source[Math.floor(Math.random()*source.length)];
+  save.duplicates[id]=count-1;if(!save.duplicates[id])delete save.duplicates[id];
+  const person=buildAnimePerson(picked),key=personKey(person);
+  if(!save.keys.includes(key)){save.keys.push(key);binderIndex.invalidate(key);}
+  else save.duplicates[picked.id]=(save.duplicates[picked.id]??0)+1;
+  storeSave();
+  return person;
 }
-byId('rotateDismiss').addEventListener('click',()=>{rotateDismissed=true;sfx('tick');syncRotateHint();});
-addEventListener('resize',syncRotateHint,{passive:true});
-addEventListener('orientationchange',()=>setTimeout(syncRotateHint,150),{passive:true});
+function tradeForPack(){
+  if(tradeTotal()<5)return false;
+  let left=5;
+  for(const id of Object.keys(save.duplicates).sort((a,b)=>save.duplicates[b]-save.duplicates[a])){
+    const use=Math.min(left,save.duplicates[id]);save.duplicates[id]-=use;
+    if(!save.duplicates[id])delete save.duplicates[id];
+    left-=use;if(!left)break;
+  }
+  save.packs[TRADE_PACK]=(save.packs[TRADE_PACK]??0)+1;
+  storeSave();return true;
+}
+function showTrade(){
+  const total=tradeTotal(),entries=Object.entries(save.duplicates??{}).filter(([,n])=>n>0);
+  const rows=entries.length?entries.map(([id,n])=>{
+    const card=CARD_BY_ID.get(Number(id));
+    return `<div class="trade-row"><img src="./assets/cards/front/${String(id).padStart(3,'0')}.webp" alt="" loading="lazy"><span>${safe(card?.name??('卡'+id))}</span><b>×${n}</b><button type="button" class="trade-one" data-trade="${id}" ${total<1?'disabled':''}>换 1 张</button></div>`;
+  }).join(''):'<p class="trade-empty">还没有重复卡</p>';
+  openDialog('重复卡交易',`<p class="trade-lead">重复卡共 <b>${total}</b> 张。1 张可换成随机卡（优先同稀有度未收录），5 张可换一包「百单八将包」。</p>
+    <div class="trade-list">${rows}</div>
+    <div class="share-actions"><button type="button" class="claim" data-trade-pack ${total<5?'disabled':''}>5 张换新卡包</button></div>`);
+}
+byId('tradeButton').addEventListener('click',showTrade);
+byId('dialogBody').addEventListener('click',event=>{
+  const one=event.target.closest('[data-trade]');
+  if(one){
+    const got=tradeCard(Number(one.dataset.trade));
+    if(got){sfx('claim');updateTradeBadge();renderBinder();updateBinderCount();showTrade();}
+    return;
+  }
+  if(event.target.closest('[data-trade-pack]')){
+    if(tradeForPack()){sfx('claim');updateTradeBadge();renderBinder();syncCurrentPack();showTrade();}
+  }
+});
 function showBinder(){
-  renderBinder();show('binder');syncRotateHint();
+  renderBinder();show('binder');updateTradeBadge();
 }
 let dialogBack=null;
 function openDialog(title,html,back=null){
@@ -5771,13 +5808,7 @@ binderSortSelect.addEventListener('change',()=>{
 });
 byId('binderPager').addEventListener('click',event=>{
   const b=event.target.closest('[data-page]');if(!b||b.disabled)return;
-  const dir=Number(b.dataset.page);sfx('tick');
-  binderPage+=dir;renderBinder();mainViewport.scrollTop=0;tabScroll.binder=0;
-  const book=byId('binderList').querySelector('.album-book');
-  if(book){
-    book.classList.add(dir>0?'turn-next':'turn-prev');
-    setTimeout(()=>book.classList.remove('turn-next','turn-prev'),640);
-  }
+  sfx('tick');binderPage+=Number(b.dataset.page);renderBinder();mainViewport.scrollTop=0;tabScroll.binder=0;
 });
 byId('binderList').addEventListener('click',event=>{
   const favorite=event.target.closest('[data-favorite]');
@@ -6868,6 +6899,7 @@ const TROPHY_TRACKS=[
   {id:'digs',name:'七十二地煞',goal:n=>`集齐 ${n} 位地煞`,steps:[[18,TW],[36,TB],[54,TP],[72,TX]],value:s=>s.digs},
   {id:'brothers',name:'兄弟',goal:n=>`集齐 ${n} 对兄弟好汉（含阮氏三雄）`,steps:[[11,TX]],value:s=>s.brotherGroups},
   {id:'spouses',name:'夫妇',goal:n=>`集齐 ${n} 对夫妇（三位女将与丈夫）`,steps:[[1,TB],[2,TP],[3,TX]],value:s=>s.coupleGroups},
+  {id:'fourVillains',name:'四大恶人',goal:n=>`集齐 ${n} 位四大恶人`,steps:[[1,TW],[2,TB],[4,TX]],value:s=>s.fourVillains},
   {id:'highAtk',name:'最强攻击',goal:n=>`拥有 ${n} 张攻击力 80 以上的卡`,steps:[[5,TW],[15,TB],[25,TP],[34,TX]],value:s=>s.highAtk},
   {id:'highRange',name:'远程覆盖',goal:n=>`拥有 ${n} 张攻击范围 80 以上的卡`,steps:[[2,TW],[5,TB],[8,TP]],value:s=>s.highRange},
   {id:'highDef',name:'铜墙铁壁',goal:n=>`拥有 ${n} 张防御力 60 以上的卡`,steps:[[2,TW],[5,TB],[8,TP]],value:s=>s.highDef},
@@ -6881,6 +6913,7 @@ const FIVE_TIGERS=new Set([5,6,7,8,15]);
 // Every brother pair/clan in the 108, including the Ruan trio; a group counts only when complete.
 const BROTHER_GROUPS=[[1,76],[24,80],[27,29,31],[28,30],[34,35],[39,100],[62,63],[68,69],[90,91],[92,93],[94,95]];
 const COUPLE_GROUPS=[[58,59],[100,101],[102,103]]; // 王英/扈三娘, 孙新/顾大嫂, 张青/孙二娘
+const FOUR_VILLAINS=new Set([109,110,111,113]); // 高衙内、蔡京、童贯、高俅
 const plainText=value=>String(value??'').trim();
 const statNumber=(stat,key)=>{const raw=plainText(stat?.[key]);return /^\d+$/.test(raw)?Number(raw):0;};
 function trophyStats(){
@@ -6889,7 +6922,7 @@ function trophyStats(){
     s:{tiers:[0,0,0,0,0],tiangang:0,heroes:0,villains:0,females:0,
        atk85:0,atk90:0,def40:0,def50:0,range85:0,range90:0,allRound:0,peakCard:0,
        commanders:0,doubleSkills:0,infantry:0,eightRiders:0,fiveTigers:0,
-       weaponKinds:{},brotherGroups:0,coupleGroups:0,jobs:0,total:0,
+       weaponKinds:{},brotherGroups:0,coupleGroups:0,fourVillains:0,jobs:0,total:0,
        digs:0,highAtk:0,highRange:0,highDef:0,_jobs:new Set(),_owned:new Set()},
   };
   const {s}=trophyProgress;
@@ -6898,6 +6931,7 @@ function trophyStats(){
     const card=SHUIHU_BY_ID.get(pid);
     const stat=CARD_STATS[String(pid)]||{};
     s._owned.add(pid);
+    if(FOUR_VILLAINS.has(pid))s.fourVillains++;
     if(pid>=37&&pid<=108)s.digs++;
     if(card){
       if(card.group==='天罡')s.tiangang++;
