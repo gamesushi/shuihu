@@ -30,12 +30,12 @@ function addPack(key,name,shelf,weights,accent,theme,famous){
   PACK_KINDS[key]={name,groups:null,weights,lon:null,shelf,accent,theme:themeOf(theme),famous};
 }
 for(const [key,name,accent,spec] of [
-  ['heat','好汉包','#e23d2b','heat'],
+  ['heat','经典好汉包','#e23d2b','heat'],
   ['isekai','聚义包','#7c4dff','isekai'],
   ['fantasy','英雄包','#1f8f86','fantasy'],
   ['daily','童年包','#e07a9a','daily'],
   ['sport','武将包','#14b8a6','sport'],
-  ['mystery','恶人包','#3d4a66','mystery'],
+  ['mystery','好汉包','#3d4a66',{group:'好汉',unowned:true}],
   ['idol','女将包','#ff4f8b','idol'],
   ['heroine','一丈青包','#e0558a',{female:true,part:'主角'}],
   ['hero','天罡男将包','#2456c8',{female:false,part:'主角'}],
@@ -55,7 +55,10 @@ PACK_KINDS.mega={name:'百单八将包',groups:null,weights:[0,500,100,10,1],lon
 PACK_KINDS.rare.shelf='blue';
 PACK_KINDS.gold.shelf='gold';
 const FAMOUS_PACK_ODDS={regularTiers:[3],urChance:.35};
-PACK_KINDS.goldFamous={name:'天罡恶人包',groups:null,weights:[0,0,0,65,35],lon:null,shelf:'gold',accent:'#e2a23a',famous:FAMOUS_PACK_ODDS};
+// Themed hero packs: every draw stays inside its star group. Villains are the only UR,
+// so the tiangang pack uses the two tiers that actually exist among the 36 heavenly heroes.
+PACK_KINDS.goldFamous={name:'天罡好汉包',groups:null,weights:[0,0,65,35,0],lon:null,shelf:'gold',accent:'#e2a23a',theme:{group:'天罡'}};
+PACK_KINDS.disha={name:'地煞好汉包',groups:null,weights:[50,50,0,0,0],lon:null,shelf:'gold',accent:'#5a7d3c',theme:{group:'地煞'}};
 const packKind=key=>PACK_KINDS[String(key).split(':')[0]]??PACK_KINDS.base;
 const packCards=key=>Number(String(key).split(':')[1])||1;
 function packTiers(key){

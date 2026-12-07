@@ -17,6 +17,7 @@ import { encodeArchive, decodeArchive, ARCHIVE_FORMAT, ARCHIVE_VERSION } from '.
 
 (async()=>{
 const ANIME_BY_ID=new Map(ANIME_CHARACTERS.map(card=>[card.id,card]));
+const CARD_GROUP_BY_ID=new Map(CARDS.map(card=>[card.id,card.group]));
 // The original pack is drawn procedurally; load the 小当家 packet once and paint it onto the pack textures.
 const SHUIHU_PACK_IMAGE=new Image();
 await new Promise(resolve=>{SHUIHU_PACK_IMAGE.onload=SHUIHU_PACK_IMAGE.onerror=resolve;SHUIHU_PACK_IMAGE.src='./assets/pack.webp';});
@@ -2442,11 +2443,11 @@ const FOILS={
   purple:[['#e2c8ff','#9a63ee','#4a1ba6','#b488fa','#ecd8ff','#7038d0'],'#2a0d5e'],
   gold:[['#ffe9a0','#eab53a','#a66a08','#f2cc5e','#ffefb8','#c98a18'],'#4a2c05'],
 };
-const JEWEL_PACKS=new Set(['superRare','mega','gold']);
+const JEWEL_PACKS=new Set(['superRare','mega','gold','goldFamous','disha']);
 function packLook(key){
   const name=String(key).split(':')[0],kind=packKind(key),base=name!=='superRare'&&name.endsWith('Rare')?name.slice(0,-4):name;
   const family=kind.famous?'famous':SYMBOL_PACKS.has(name)?'symbol':PACK_ART[base]?'nation':ERA_ART[base]?'era':JEWEL_PACKS.has(name)?'jewel':'globe';
-  const foil=kind.famous?kind.shelf:name==='gold'?'gold':name==='superRare'||name==='mega'?'purple':kind.shelf==='blue'?'blue':null;
+  const foil=kind.shelf==='gold'? 'gold':name==='superRare'||name==='mega'?'purple':kind.shelf==='blue'?'blue':null;
   return {name,base,kind,family,foil};
 }
 const packSpin=()=>-2000;
@@ -3938,17 +3939,23 @@ function buildAnimePerson(card,ageMonths){
     attributes,tags,score,tier:card.tier,x:1,art:'modern',
   };
 }
-function animeAccepts(card,theme){
+function animeAccepts(card,theme,owned){
   if(!theme)return true;
+  // Star-group packs draw only from their own heroes; 好汉 means any of the 108.
+  if(theme.group){
+    const group=CARD_GROUP_BY_ID.get(card.id);
+    if(theme.group==='好汉'?card.id>108:group!==theme.group)return false;
+  }
+  if(theme.unowned&&owned?.has(card.id))return false;
   if(theme.part&&card.part!==theme.part)return false;
   if(theme.female!==undefined&&card.female!==theme.female)return false;
   if(theme.series&&!theme.series.test(card.series||''))return false;
   return true;
 }
 function drawAnimeCard(tier,owned,theme){
-  const pool=(ANIME_POOLS[tier]||[]).filter(card=>animeAccepts(card,theme));
+  const pool=(ANIME_POOLS[tier]||[]).filter(card=>animeAccepts(card,theme,owned));
   if(!pool.length)return null;
-  // Duplicate cards are allowed: the pool is drawn at random, including cards already owned.
+  // Duplicate cards are allowed by default; packs with theme.unowned exclude owned cards.
   return buildAnimePerson(pool[Math.floor(Math.random()*pool.length)]);
 }
 const animePhotos=new Map();
@@ -5003,6 +5010,9 @@ function drawFromPack(key,state=save.drama,lv=save.level.lv){
     person=drawAnimeCard(tier,owned,theme);
     if(!person)tier=Math.max(0,tier-1);
   }
+  // If the rolled tier is exhausted (e.g. every card of that rarity is owned),
+  // look through the other tiers before falling back to a duplicate.
+  if(!person)for(let t=0;t<5&&!person;t++)person=drawAnimeCard(t,owned,theme);
   person??=drawAnimeCard(0,new Set(),theme)??drawAnimeCard(0,new Set());
   return {person,queue:state.queue.slice()};
 }
@@ -5610,7 +5620,7 @@ function showTrade(){
     const card=CARD_BY_ID.get(Number(id));
     return `<div class="trade-row"><img src="./assets/cards/front/${String(id).padStart(3,'0')}.webp" alt="" loading="lazy"><span>${safe(card?.name??('卡'+id))}</span><b>×${n}</b><button type="button" class="trade-one" data-trade="${id}" ${total<1?'disabled':''}>换 1 张</button></div>`;
   }).join(''):'<p class="trade-empty">还没有重复卡</p>';
-  openDialog('重复卡交易',`<p class="trade-lead">重复卡共 <b>${total}</b> 张。1 张可换成随机卡（优先同稀有度未收录），5 张可换一包「百单八将包」。</p>
+  openDialog('重复卡交易',`<p class="trade-lead">重复卡共 <b>${total}</b> 张。1 张可换成随机卡（优先同稀有度未收录），5 张可换一张「百单八将包」（每包 1 张卡）。</p>
     <div class="trade-list">${rows}</div>
     <div class="share-actions"><button type="button" class="claim" data-trade-pack ${total<5?'disabled':''}>5 张换新卡包</button></div>`);
 }
