@@ -18,6 +18,13 @@ import { encodeArchive, decodeArchive, ARCHIVE_FORMAT, ARCHIVE_VERSION } from '.
 (async()=>{
 const ANIME_BY_ID=new Map(ANIME_CHARACTERS.map(card=>[card.id,card]));
 const CARD_GROUP_BY_ID=new Map(CARDS.map(card=>[card.id,card.group]));
+// Binder filters use fields printed on the cards, not the original anime metadata.
+const BINDER_GROUPS=['天罡','地煞','恶人'];
+const WEAPON_KINDS=['刀','枪','剑','鞭','棍','斧','锤','叉'];
+const weaponKindOf=id=>{
+  const weapon=String(CARD_STATS[String(id)]?.weapon??'').trim();
+  return WEAPON_KINDS.find(kind=>weapon.endsWith(kind))||'其他';
+};
 // The original pack is drawn procedurally; load the 小当家 packet once and paint it onto the pack textures.
 const SHUIHU_PACK_IMAGE=new Image();
 await new Promise(resolve=>{SHUIHU_PACK_IMAGE.onload=SHUIHU_PACK_IMAGE.onerror=resolve;SHUIHU_PACK_IMAGE.src='./assets/pack.webp';});
@@ -4594,18 +4601,19 @@ function paintBatchStop(){
 }
 
 const tierFilter=byId('tierFilter'),binderSortSelect=byId('binderSort');
-const binderSearch=byId('binderSearch'),binderSex=byId('binderSex'),binderRole=byId('binderRole');
-const binderIndex=createCollectionIndex(loadCollectedPerson,p=>[p.name,tr(nameOf(p)),p.historical?.originalName,p.series]);
-const BINDER_SEXES=['男','女','其他'];
-const BINDER_ROLES=['主角','配角','角色','客串','旁白'];
+const binderSearch=byId('binderSearch'),binderGroup=byId('binderGroup'),binderWeapon=byId('binderWeapon');
+const binderIndex=createCollectionIndex(loadCollectedPerson,p=>[p.name,tr(nameOf(p)),p.historical?.originalName,p.series],key=>{
+  const id=Number(String(key).split(':')[0]);
+  return {group:CARD_GROUP_BY_ID.get(id)||'',weapon:weaponKindOf(id)};
+});
 
 function paintBinderFilters(){
-  for(const [element,label] of [[binderSearch,'搜索姓名'],[binderSex,'性别'],[binderRole,'角色定位']])element.setAttribute('aria-label',tr(label));
+  for(const [element,label] of [[binderSearch,'搜索姓名'],[binderGroup,'阵营'],[binderWeapon,'兵器']])element.setAttribute('aria-label',tr(label));
   binderSearch.placeholder=tr('搜索姓名');
-  const sex=binderSex.value,role=binderRole.value;
-  binderSex.replaceChildren(new Option(tr('全部性别'),''),...BINDER_SEXES.map(name=>new Option(tr(name),name)));
-  binderRole.replaceChildren(new Option(tr('全部定位'),''),...BINDER_ROLES.map(name=>new Option(tr(name),name)));
-  binderSex.value=sex;binderRole.value=role;
+  const group=binderGroup.value,weapon=binderWeapon.value;
+  binderGroup.replaceChildren(new Option(tr('全部阵营'),''),...BINDER_GROUPS.map(name=>new Option(tr(name),name)));
+  binderWeapon.replaceChildren(new Option(tr('全部兵器'),''),...WEAPON_KINDS.concat('其他').map(name=>new Option(tr(name),name)));
+  binderGroup.value=group;binderWeapon.value=weapon;
 }
 document.addEventListener('langchange',paintBinderFilters);
 
@@ -5550,9 +5558,9 @@ function updateBinderCount(){
 function renderBinder(){
   const list=byId('binderList');
   const favored=new Set(save.favorites);
-  const ordered=binderIndex.query(save.keys,save.favorites,{query:binderSearch.value,sex:binderSex.value,
-    role:binderRole.value,tier:binderTier,sort:Number(binderSortSelect.value)-1,favoritesOnly:binderFilter,language:LANG});
-  const filtered=!!(binderSearch.value.trim()||binderSex.value||binderRole.value||binderTier!==null);
+  const ordered=binderIndex.query(save.keys,save.favorites,{query:binderSearch.value,group:binderGroup.value,
+    weapon:binderWeapon.value,tier:binderTier,sort:Number(binderSortSelect.value)-1,favoritesOnly:binderFilter,language:LANG});
+  const filtered=!!(binderSearch.value.trim()||binderGroup.value||binderWeapon.value||binderTier!==null);
   const matches=byId('binderMatches');matches.hidden=!filtered;
   matches.textContent=tr('匹配卡片')+'：'+number(ordered.length);
   tierFilter.classList.toggle('active',binderTier!==null);
@@ -5802,7 +5810,7 @@ byId('binderButton').addEventListener('click',()=>{
 });
 byId('allTab').addEventListener('click',()=>{sfx('tick');binderFilter=false;binderPage=0;renderBinder();});
 byId('favoritesTab').addEventListener('click',()=>{sfx('tick');binderFilter=true;binderPage=0;renderBinder();});
-for(const [element,event] of [[binderSearch,'input'],[binderSex,'change'],[binderRole,'change']]){
+for(const [element,event] of [[binderSearch,'input'],[binderGroup,'change'],[binderWeapon,'change']]){
   element.addEventListener(event,()=>{binderPage=0;renderBinder();});
 }
 tierFilter.addEventListener('click',event=>{

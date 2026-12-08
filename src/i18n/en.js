@@ -16,6 +16,7 @@ I18N.en={ready:true,words:{
   '六项属性雷达图':'Six-attribute chart','天赋':'Talents','活力': 'Vitality','才思': 'Insight','心性': 'Temperament','声望': 'Prestige','机缘': 'Fortune','风采': 'Presence',
   '男':'Male','女':'Female','其他':'Other','确定':'OK','测一测你的前世是谁':'Find out who you were in a past life','随机找到一个历史上和你同名同姓的人':'Meet someone in history with your exact name',
   '性别':'Gender','角色定位':'Role','全部性别':'All genders','全部定位':'All roles','主角':'Protagonist','配角':'Supporting','客串':'Cameo','角色':'Character','旁白':'Narrator',
+  '阵营':'Faction','兵器':'Weapon','全部阵营':'All factions','全部兵器':'All weapons','天罡':'Heavenly','地煞':'Earthly','恶人':'Villain','刀':'Blade','枪':'Spear','剑':'Sword','鞭':'Whip','棍':'Staff','斧':'Axe','锤':'Hammer','叉':'Fork',
   '999亿+':'99.9B+','普通卡':'Common card','稀有卡':'Rare card','超稀有卡':'Super-rare card','SSR卡':'SSR card','UR卡':'UR card',
   '等级':'Level','语言':'Language','级':'Lv','货架重置':'Shelf resets','黄金包重置':'Gold pack resets','· 当前浏览器未能保存进度':'· this browser could not save progress',
   // packs (the parts of a pack's name)
