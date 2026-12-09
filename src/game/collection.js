@@ -9,7 +9,8 @@ export function createCollectionIndex(personFor, namesFor, metaFor=()=>({})) {
       const person=personFor(key),meta=metaFor(key);
       records.set(key,{tier:person.tier,
         group:meta.group||'',weapon:meta.weapon||'',
-        values:[...person.attributes.map(stat=>stat.score),person.life??-1]});
+        // 排序维度：攻击力 / 防御力 / 攻击范围 / 热度 / 编号
+        values:[meta.attack||0,meta.defense||0,meta.range||0,person.favourites??0,meta.id||0]});
     }
     return records.get(key);
   }
@@ -32,7 +33,10 @@ export function createCollectionIndex(personFor, namesFor, metaFor=()=>({})) {
         }
         return true;
       }).reverse();
-      if(sort>=0)result.sort((a,b)=>stats(b).values[sort]-stats(a).values[sort]);
+      // 编号按小到大排列，其余数值按高到低排列
+      if(sort>=0)result.sort((a,b)=>sort===4
+        ?stats(a).values[sort]-stats(b).values[sort]
+        :stats(b).values[sort]-stats(a).values[sort]);
       cached={keys,count:keys.length,signature,result};
       return result;
     },

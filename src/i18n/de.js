@@ -585,15 +585,13 @@ I18N.de.ui={
   },
   "binderSort": [
     "Sammlung sortieren",
-    "Absteigend sortieren",
-    "Neueste zuerst",
-    "Vitalität",
-    "Einsicht",
-    "Wesen",
-    "Ansehen",
-    "Ausstrahlung",
-    "Schicksal",
-    "Lebensdauer"
+    "Nach Auswahl sortieren",
+    "Standard",
+    "Angriff",
+    "Verteidigung",
+    "Reichweite",
+    "Beliebtheit",
+    "Nr."
   ]
 };
 Object.assign(I18N["de"].words,{

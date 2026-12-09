@@ -4069,7 +4069,7 @@ function latinNameLanguage(name){
 const LANGS=[['en','English'],['zh','简体中文'],['zh-Hant','繁體中文'],['ja','日本語'],['ko','한국어'],['es','Español'],['pt','Português'],['fr','Français'],['de','Deutsch'],['it','Italiano'],['ru','Русский'],['ar','العربية'],['hi','हिन्दी'],['id','Bahasa Indonesia'],['tr','Türkçe'],['vi','Tiếng Việt'],['th','ไทย']];
 // Each language owns its phrases, patterns and interface labels.
 const I18N=Object.fromEntries(LANGS.filter(([code])=>code!=='zh').map(([code])=>[code,{ready:false,words:{},pats:{}}]));
-I18N.zh={ready:true,words:{},pats:{},ui:{"trophy":{"stop":["停止连抽","下一张后停止"],"centuries":["梁山女将","收集 {n} 位水浒女将"]},"binderSort":["图鉴排序","从高到低排序","最新收录","活力","才思","心性","声望","风采","机缘","一生寿命"]}};
+I18N.zh={ready:true,words:{},pats:{},ui:{"trophy":{"stop":["停止连抽","下一张后停止"],"centuries":["梁山女将","收集 {n} 位水浒女将"]},"binderSort":["图鉴排序","按所选方式排序","默认","攻击力","防御力","攻击范围","热度","编号"]}};
 const loadLanguage=createLanguageLoader(I18N,WISH_CALLS,i18nWishes);
 // wishes are built from templates: fill a language's templates with the same picks as the Chinese
 function i18nWishes(lang,M){
@@ -4603,8 +4603,9 @@ function paintBatchStop(){
 const tierFilter=byId('tierFilter'),binderSortSelect=byId('binderSort');
 const binderSearch=byId('binderSearch'),binderGroup=byId('binderGroup'),binderWeapon=byId('binderWeapon');
 const binderIndex=createCollectionIndex(loadCollectedPerson,p=>[p.name,tr(nameOf(p)),p.historical?.originalName,p.series],key=>{
-  const id=Number(String(key).split(':')[0]);
-  return {group:CARD_GROUP_BY_ID.get(id)||'',weapon:weaponKindOf(id)};
+  const id=Number(String(key).split(':')[0]),stat=CARD_STATS[String(id)]||{};
+  return {group:CARD_GROUP_BY_ID.get(id)||'',weapon:weaponKindOf(id),
+    attack:Number(stat.attack)||0,defense:Number(stat.defense)||0,range:Number(stat.range)||0,id};
 });
 
 function paintBinderFilters(){

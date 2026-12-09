@@ -585,15 +585,13 @@ I18N.pt.ui={
   },
   "binderSort": [
     "Ordenar coleção",
-    "Ordenar do maior para o menor",
-    "Mais recentes",
-    "Vitalidade",
-    "Percepção",
-    "Caráter",
-    "Prestígio",
-    "Presença",
-    "Fortuna",
-    "Longevidade"
+    "Ordenar por seleção",
+    "Padrão",
+    "Ataque",
+    "Defesa",
+    "Alcance",
+    "Popularidade",
+    "N.º"
   ]
 };
 Object.assign(I18N["pt"].words,{

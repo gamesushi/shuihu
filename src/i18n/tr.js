@@ -585,15 +585,13 @@ I18N.tr.ui={
   },
   "binderSort": [
     "Koleksiyonu sırala",
-    "Yüksekten düşüğe sırala",
-    "En yeniler",
-    "Canlılık",
-    "Kavrayış",
-    "Huy",
-    "Saygınlık",
-    "Çekicilik",
-    "Talih",
-    "Yaşam süresi"
+    "Seçime göre sırala",
+    "Varsayılan",
+    "Saldırı",
+    "Savunma",
+    "Menzil",
+    "Popülerlik",
+    "No."
   ]
 };
 Object.assign(I18N["tr"].words,{

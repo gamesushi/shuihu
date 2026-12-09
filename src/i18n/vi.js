@@ -585,15 +585,13 @@ I18N.vi.ui={
   },
   "binderSort": [
     "Sắp xếp bộ sưu tập",
-    "Sắp xếp từ cao xuống thấp",
-    "Mới nhận nhất",
-    "Sức sống",
-    "Suy luận",
-    "Tâm tính",
-    "Uy tín",
-    "Phong thái",
-    "Duyên may",
-    "Tuổi thọ"
+    "Sắp xếp theo lựa chọn",
+    "Mặc định",
+    "Tấn công",
+    "Phòng thủ",
+    "Tầm đánh",
+    "Độ phổ biến",
+    "Số"
   ]
 };
 Object.assign(I18N["vi"].words,{

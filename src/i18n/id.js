@@ -585,15 +585,13 @@ I18N.id.ui={
   },
   "binderSort": [
     "Urutkan koleksi",
-    "Urutkan dari yang tertinggi",
-    "Terbaru",
-    "Vitalitas",
-    "Wawasan",
-    "Karakter",
-    "Prestise",
-    "Pesona",
-    "Keberuntungan",
-    "Usia hidup"
+    "Urutkan menurut pilihan",
+    "Default",
+    "Serangan",
+    "Pertahanan",
+    "Jangkauan",
+    "Popularitas",
+    "No."
   ]
 };
 Object.assign(I18N["id"].words,{

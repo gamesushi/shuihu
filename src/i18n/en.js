@@ -332,15 +332,13 @@ I18N.en.ui={
   },
   "binderSort": [
     "Sort collection",
-    "Sort highest first",
-    "Newest",
-    "Vitality",
-    "Insight",
-    "Temperament",
-    "Prestige",
-    "Presence",
-    "Fortune",
-    "Lifespan"
+    "Sort by selection",
+    "Default",
+    "Attack",
+    "Defense",
+    "Range",
+    "Popularity",
+    "No."
   ]
 };
 Object.assign(I18N["en"].words,{
